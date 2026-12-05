@@ -30,7 +30,7 @@ def _work(args):
     """한 일꾼: 영상의 [a, b) 구간에서 step 프레임마다 기준 화면에 겹쳐 맞춘다. 반환: [(frame, G)]"""
     video, ref, a, b, step = args
     import cv2
-    cv2.setNumThreads(1)        # 일꾼마다 한 코어만. OpenCV가 코어 수만큼 스레드를 띄우면 서로 밀려 오히려 느려진다(12/5 Pod: 화면당 2.5초)
+    cv2.setNumThreads(1)        # 일꾼마다 한 코어만 쓴다. 4K 화면 하나에 약 2.5초(12/5 Pod)라 여러 프로세스로 나눠야 한다
     cap = cv2.VideoCapture(str(video)); cap.set(cv2.CAP_PROP_POS_FRAMES, ref); ok, img = cap.read()
     if not ok:
         raise ValueError('기준 화면을 읽지 못했습니다')
