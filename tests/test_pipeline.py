@@ -225,6 +225,10 @@ def test_stabilize_moves_points_into_the_calibrated_frame():
     assert G[5][0, 2] == pytest.approx(5) and G[6][0, 2] == pytest.approx(6)        # 사이와 못 맞춘 화면은 이어진다
     p = SB.to_frame(np.array([[100.0, 50], [100, 50]]), np.array([5, 9]), G, target=2)
     assert p[:, 0] == pytest.approx([103, 107]) and p[:, 1] == pytest.approx([50, 50])
+    # 분석 구간(100~109)이 기준 화면(0)과 떨어져 있어도 기준 화면은 그대로다
+    late = dict(frames=np.array([100, 103, 106, 109]), G=np.array([shift(20), shift(23), shift(26), shift(29)]), ref=0)
+    q = SB.to_frame(np.array([[100.0, 50]]), np.array([103]), SB.per_frame(late, 110), target=0)
+    assert q[0] == pytest.approx([123, 50])
 
 
 def test_package_uses_stabilization_only_with_calibration():

@@ -112,7 +112,7 @@ def analyze(video_id: str, settings: dict) -> None:
                 else:
                     from . import stabilize as SB
                     _step(video_id, 'stabilize')
-                    st = SB.register(play, calib.get('frame', 0), n, lambda done, total: _step(video_id, 'stabilize', done / max(total, 1)))
+                    st = SB.register(play, calib.get('frame', 0), n, lambda done, total: _step(video_id, 'stabilize', done / max(total, 1)), f_start=f0, f_end=f1)
                     np.savez_compressed(d / 'stab.npz', **st)
             if demo:
                 _demo_wait(video_id, 'detect'); _demo_wait(video_id, 'track')

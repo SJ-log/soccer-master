@@ -26,19 +26,20 @@ def _feats(cv2, img):
     return np.array([k.pt for k in kp], np.float32), des
 
 
-def register(video, ref: int, frames: int, on_progress=lambda done, total: None, step: int = STEP) -> dict:
-    """반환: dict(frames, G, ref). 못 맞춘 화면의 G는 NaN."""
+def register(video, ref: int, frames: int, on_progress=lambda done, total: None, step: int = STEP, f_start: int = 0, f_end: int | None = None) -> dict:
+    """[f_start, f_end) 구간의 화면을 기준 화면(ref)에 겹쳐 맞춘다. 반환: dict(frames, G, ref). 못 맞춘 화면의 G는 NaN."""
     import cv2
+    f_end = frames if f_end is None else min(f_end, frames)
     cap = cv2.VideoCapture(str(video)); cap.set(cv2.CAP_PROP_POS_FRAMES, ref); ok, img = cap.read()
     if not ok:
         raise ValueError('기준 화면을 읽지 못했습니다')
-    rp, rd = _feats(cv2, img); bf = cv2.BFMatcher(cv2.NORM_L2); cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+    rp, rd = _feats(cv2, img); bf = cv2.BFMatcher(cv2.NORM_L2); cap.set(cv2.CAP_PROP_POS_FRAMES, f_start)
     out_f, out_G = [], []
-    for f in range(frames):
+    for f in range(f_start, f_end):
         ok = cap.grab()
         if not ok:
             break
-        if f % step:
+        if (f - f_start) % step:
             continue
         ok, img = cap.retrieve(); G = np.full((3, 3), np.nan)
         if ok:
@@ -50,8 +51,8 @@ def register(video, ref: int, frames: int, on_progress=lambda done, total: None,
                     if Gh is not None:
                         G = np.linalg.inv(S) @ Gh @ S; G /= G[2, 2]
         out_f.append(f); out_G.append(G)
-        if len(out_f) % 50 == 0:
-            on_progress(f, frames)
+        if len(out_f) % 20 == 0:
+            on_progress(f - f_start, f_end - f_start)
     return dict(frames=np.array(out_f), G=np.array(out_G).reshape(-1, 3, 3), ref=int(ref))
 
 
@@ -59,6 +60,9 @@ def per_frame(stab: dict, n: int) -> np.ndarray:
     """구한 화면 사이를 이어 0..n-1 모든 프레임의 G를 만든다. 못 맞춘 화면은 앞뒤 값으로 잇는다(전부 못 맞추면 단위 행렬)."""
     fr, G = np.asarray(stab['frames']), np.asarray(stab['G'], np.float64).reshape(-1, 3, 3)
     ok = np.isfinite(G).all(axis=(1, 2)); fr, G = fr[ok], G[ok]
+    if 'ref' in stab:        # 기준 화면 자신은 옮길 것이 없다. 분석 구간 밖에 있어도(구하지 않았어도) 정확히 안다
+        r = int(stab['ref']); keep = fr != r; fr, G = np.append(fr[keep], r), np.concatenate([G[keep], np.eye(3)[None]])
+        o = np.argsort(fr); fr, G = fr[o], G[o]
     if not len(fr):
         return np.tile(np.eye(3), (n, 1, 1))
     G = G / G[:, 2:3, 2:3]; x = np.arange(n)
