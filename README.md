@@ -36,7 +36,9 @@ uvicorn server.main:app --host 0.0.0.0 --port 8000
 최종발표 시연(맥, GPU 없음): Pod에서 미리 돌린 결과를 폴더에 두고 띄운다.
 
 ```bash
-# demo/IMG_7305/tracks.txt, demo/IMG_7305/stab.npz, demo/128057/tracks.txt ...
+# demo/128057.mp4          + demo/128057/tracks.txt                      (파노라마, 4분, 105×68m)
+# demo/img7305_595s.mp4    + demo/img7305_595s/tracks.txt, stab.npz      (스마트폰, 9분 55초, 66×40m)
+# 올리는 파일의 이름(확장자 뺀 것)이 폴더 이름과 같아야 한다. demo/는 저장소에 넣지 않는다.
 TL_DEMO_DIR=./demo uvicorn server.main:app --port 8000
 ```
 
