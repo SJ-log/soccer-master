@@ -24,7 +24,9 @@ def err(message: str, status: int = 400):
 
 def _summary(video_id: str) -> dict:
     meta = store.read(video_id, 'meta.json')
+    from .pipeline.detect import LABELS          # detect는 ultralytics를 함수 안에서만 읽어서 여기서 읽어도 된다
     return dict(meta, job=store.read(video_id, 'job.json', {}), calibrated=store.read(video_id, 'calibration.json') is not None,
+                settings=store.read(video_id, 'settings.json'), model_label=LABELS.get(meta['kind']),
                 my_players=len((store.read(video_id, 'players.json') or {}).get('players', [])))
 
 
@@ -58,8 +60,8 @@ async def upload(request):
                 return err(f'파일이 {MAX_MB:.0f}MB보다 큽니다', 413)
             out.write(chunk)
     name = (form.get('name') or Path(file.filename).stem)[:80]
-    store.write(video_id, 'meta.json', dict(id=video_id, name=name, kind=kind, source=f'source{ext}', size_mb=round(size / 1e6, 1),
-                                           pitch=dict(length=length, width=width)))
+    store.write(video_id, 'meta.json', dict(id=video_id, name=name, kind=kind, source=f'source{ext}', filename=Path(file.filename).name[:120],
+                                           size_mb=round(size / 1e6, 1), pitch=dict(length=length, width=width)))
     run.start(video_id)
     return JSONResponse(_summary(video_id), status_code=201)
 
@@ -95,7 +97,7 @@ async def media(request):
 def _overlay(calib, meta):
     """맞춘 결과로 경기장 선을 화면 좌표로 옮긴다. 화면 밖으로 멀리 나간 점에서 선을 끊는다."""
     W, H = meta['video']['width'], meta['video']['height']; out = []
-    for line in pitch.shapes(meta['pitch']['length'], meta['pitch']['width']):
+    for line in pitch.shapes(meta['pitch']['length'], meta['pitch']['width'], marks=meta['pitch'].get('marks')):
         q = positions.to_image(line, calib); cur = []
         for x, y in q.tolist():
             if x == x and -W < x < 2 * W and -H < y < 2 * H:
@@ -118,12 +120,69 @@ async def get_calibration(request):
         meta = None
     if meta is None or 'video' not in meta:
         return err('영상을 찾을 수 없습니다', 404)
-    L, Wd = meta['pitch']['length'], meta['pitch']['width']; calib = run.calibration(video_id)
+    calib = run.calibration(video_id)
     return JSONResponse(dict(
         name=meta['name'], kind=meta['kind'], default_model='lens' if meta['kind'] == 'panorama' else 'plane', min_points=positions.MIN_POINTS,
-        video=dict(meta['video'], url=f'/media/{video_id}/video.mp4'), pitch=meta['pitch'],
-        landmarks=pitch.landmarks(L, Wd), lines=pitch.lines(L, Wd), shapes=pitch.shapes(L, Wd, 2.0),
-        saved=dict(model=calib['model'], points=calib.get('points_raw', []), residual_m=calib['residual_m'], overlay=_overlay(calib, meta)) if calib and 'model' in calib else None))
+        video=dict(meta['video'], url=f'/media/{video_id}/video.mp4'), job=store.read(video_id, 'job.json', {}), **_pitch_info(meta),
+        saved=dict(model=calib['model'], points=calib.get('points_raw', []), residual_m=calib['residual_m'], frame=calib.get('frame', 0),
+                   overlay=_overlay(calib, meta)) if calib and 'model' in calib else None))
+
+
+def _pitch_info(meta):
+    L, Wd, mk = meta['pitch']['length'], meta['pitch']['width'], meta['pitch'].get('marks')
+    return dict(pitch=dict(meta['pitch'], marks=pitch.marks_of(mk)), standard_marks=pitch.STANDARD,
+                landmarks=pitch.landmarks(L, Wd, mk), lines=pitch.lines(L, Wd), shapes=pitch.shapes(L, Wd, 2.0, mk))
+
+
+async def set_pitch(request):
+    """경기장 표시 크기를 바꾼다(작은 경기장). body: {"marks": {"circle": 5.8, "pen_depth": 10.1, ...}} (빈 값은 규격).
+    점과 선의 목록을 새로 돌려준다. 이미 맞춘 결과는 지운다(점의 경기장 위치가 바뀌므로 다시 맞춰야 한다)."""
+    video_id = request.path_params['id']
+    try:
+        body = await request.json(); meta = store.read(video_id, 'meta.json')
+        if meta is None:
+            raise KeyError(video_id)
+        marks = pitch.marks_of(body.get('marks')); new = None if marks == pitch.STANDARD else marks
+        if new != meta['pitch'].get('marks'):
+            meta['pitch']['marks'] = new; store.write(video_id, 'meta.json', meta)
+            cal = store.video_dir(video_id) / 'calibration.json'
+            if cal.exists():
+                cal.unlink()
+                if run.has_tracks(video_id):
+                    run.rebuild(video_id)
+    except KeyError:
+        return err('영상을 찾을 수 없습니다', 404)
+    except (ValueError, TypeError, AttributeError) as e:
+        return err(str(e) or '표시 크기가 올바르지 않습니다')
+    return JSONResponse(_pitch_info(meta))
+
+
+async def start_analysis(request):
+    """분석 시작. body: {"start_sec": 0, "end_sec": 240, "stabilize": true}"""
+    video_id = request.path_params['id']
+    try:
+        body = await request.json(); meta = store.read(video_id, 'meta.json'); job = store.read(video_id, 'job.json', {})
+        if meta is None:
+            raise KeyError(video_id)
+    except KeyError:
+        return err('영상을 찾을 수 없습니다', 404)
+    except ValueError:
+        return err('요청 형식이 올바르지 않습니다')
+    if 'video' not in meta or job.get('state') in ('queued', 'running'):
+        return err('영상 준비가 끝나지 않았거나 이미 분석 중입니다', 409)
+    dur = meta['video']['frames'] / meta['video']['fps']
+    try:
+        t0, t1 = float(body.get('start_sec') or 0), float(body.get('end_sec') or dur)
+    except (TypeError, ValueError):
+        return err('분석 구간은 초 단위 숫자로 보내 주세요')
+    t0, t1 = max(0.0, t0), min(dur, t1)
+    if t1 - t0 < 5:
+        return err('분석 구간은 5초 이상이어야 합니다')
+    stab = bool(body.get('stabilize'))
+    if stab and store.read(video_id, 'calibration.json') is None:
+        return err('화면 흔들림 보정은 경기장을 맞춘 뒤에 쓸 수 있습니다')
+    run.start_analysis(video_id, dict(start_sec=round(t0, 2), end_sec=round(t1, 2), stabilize=stab))
+    return JSONResponse(_summary(video_id), status_code=202)
 
 
 async def set_calibration(request):
@@ -137,11 +196,13 @@ async def set_calibration(request):
             raise KeyError(video_id)
         model = body.get('model') or ('lens' if meta['kind'] == 'panorama' else 'plane')       # 파노라마는 렌즈 휨까지 맞춘다
         calib = positions.fit(body.get('points') or [], model, (meta['video']['width'], meta['video']['height']))
+        calib['frame'] = max(0, min(int(body.get('frame') or 0), meta['video']['frames'] - 1))     # 점을 찍은 장면(흔들림 보정의 기준)
         out = dict(model=calib['model'], residual_m=calib['residual_m'], point_errors_m=calib['point_errors_m'], points=calib['points'], line_points=calib['line_points'],
                    overlay=_overlay(calib, meta), saved=False)
         if body.get('save', True):
-            calib['points_raw'] = body['points']; store.write(video_id, 'calibration.json', calib); data = run.rebuild(video_id)
-            out.update(saved=True, has_positions=data['has_positions'])
+            calib['points_raw'] = body['points']; store.write(video_id, 'calibration.json', calib); out.update(saved=True)
+            if run.has_tracks(video_id):
+                out.update(has_positions=run.rebuild(video_id)['has_positions'])
     except KeyError:
         return err('영상을 찾을 수 없습니다', 404)
     except (ValueError, TypeError, np.linalg.LinAlgError) as e:
@@ -183,6 +244,8 @@ app = Starlette(routes=[
     Route('/api/videos/{id}/data', get_data, methods=['GET']),
     Route('/api/videos/{id}/calibration', get_calibration, methods=['GET']),
     Route('/api/videos/{id}/calibration', set_calibration, methods=['POST']),
+    Route('/api/videos/{id}/pitch', set_pitch, methods=['POST']),
+    Route('/api/videos/{id}/start', start_analysis, methods=['POST']),
     Route('/api/videos/{id}/players', get_players, methods=['GET']),
     Route('/api/videos/{id}/players', set_players, methods=['POST']),
     Route('/media/{id}/video.mp4', media, methods=['GET']),

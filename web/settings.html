@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>터치라인 — 분석 설정</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script defer src="flow.js"></script>
+<script defer src="settings.js"></script>
+</head>
+<body>
+<div class="page" style="max-width:880px">
+  <header class="topbar">
+    <div class="brand"><strong>터치라인</strong><span id="videoName">분석 설정</span></div>
+  </header>
+  <nav class="flow" data-step="3" aria-label="단계"></nav>
+  <p id="loadError" class="error" role="alert" hidden></p>
+
+  <section id="setupCard" class="card" aria-label="분석 설정" hidden>
+    <div class="card-head"><h2>③ 분석 설정</h2><span>고른 대로 모델이 돌아갑니다</span></div>
+    <dl class="summary-list">
+      <dt>영상</dt><dd id="sumVideo"></dd>
+      <dt>경기장</dt><dd id="sumPitch"></dd>
+      <dt>검출 모델</dt><dd id="sumModel"></dd>
+      <dt>고속 달리기 · 스프린트</dt><dd>5.5 m/s · 7.0 m/s 이상을 1초 넘게</dd>
+    </dl>
+    <div class="form">
+      <label class="field">분석 시작 (분:초)<input type="text" id="startAt" value="0:00" inputmode="numeric" pattern="[0-9]+:[0-5][0-9]" style="width:120px"></label>
+      <label class="field">분석 끝 (분:초)<input type="text" id="endAt" inputmode="numeric" pattern="[0-9]+:[0-5][0-9]" style="width:120px"></label>
+      <p class="note" style="align-self:center">일부만 분석하면 그만큼 빨리 끝나요.</p>
+    </div>
+    <label class="cal-check"><input type="checkbox" id="stabilize"> 화면 흔들림 보정</label>
+    <p id="stabNote" class="note"></p>
+    <div class="row"><button type="button" id="startBtn" class="btn green">분석 시작</button><a id="backCalib" class="tab" href="calibrate.html">② 경기장 맞추기로</a></div>
+    <p id="startMsg" class="note" role="status"></p>
+  </section>
+
+  <section id="runCard" class="card" aria-label="분석 진행" hidden>
+    <div class="card-head"><h2>④ 분석 중</h2><span id="runTime"></span></div>
+    <ol id="stepList" class="step-list"></ol>
+    <div class="progress wide"><i id="runBar" style="width:0%"></i></div>
+    <p id="runMsg" class="note" role="status">끝나면 복기 화면으로 넘어갑니다.</p>
+  </section>
+</div>
+</body>
+</html>

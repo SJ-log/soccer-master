@@ -11,7 +11,12 @@
   $('linkWatch').href = 'watch.html?v=' + encodeURIComponent(id);
   let info;
   try { const r = await fetch(api); info = await r.json(); if (!r.ok) return fail(info.error || '영상 정보를 읽지 못했어요.'); } catch (e) { return fail('서버에 연결하지 못했어요.'); }
-  const W = info.video.width, H = info.video.height, lmById = Object.fromEntries(info.landmarks.map(l => [l.id, l])), lineById = Object.fromEntries(info.lines.map(l => [l.id, l]));
+  const W = info.video.width, H = info.video.height, fps = info.video.fps, t0 = info.video.t0 || 0;
+  let lmById = Object.fromEntries(info.landmarks.map(l => [l.id, l])), lineById = Object.fromEntries(info.lines.map(l => [l.id, l]));
+  const done = (info.job || {}).state === 'done';
+  if (window.TLFlow) TLFlow.set(2, done ? 5 : 3);
+  $('nextBtn').href = (done ? 'watch.html' : 'settings.html') + '?v=' + encodeURIComponent(id); $('nextBtn').textContent = done ? '복기 화면으로' : '다음: 분석 설정';
+  $('skipLink').href = 'settings.html?v=' + encodeURIComponent(id); $('skipLink').hidden = done; $('nextBtn').hidden = !info.saved; $('linkWatch').hidden = !done;
   const GOOD = { plane: 6, lens: 13 };     // 이만큼 찍기를 권한다(최소는 서버가 알려 주는 min_points)
   const BAD_M = 2.0;                        // 이보다 크게 어긋난 점은 다시 찍으라고 표시
 
@@ -30,11 +35,14 @@
   $('lens').checked = (info.saved ? info.saved.model : info.default_model) === 'lens';
   const model = () => $('lens').checked ? 'lens' : 'plane';
   const known = () => points.filter(p => p.kind === 'point').length;
-  const body = (save) => ({ model: model(), save, points: points.map(p => p.kind === 'point' ? { id: p.ref, img: p.img, pitch: lmById[p.ref].pitch } : { line_id: p.ref, img: p.img, line: { axis: lineById[p.ref].axis, value: lineById[p.ref].value } }) });
+  const curFrame = () => Math.max(0, Math.round((video.currentTime - t0) * fps));
+  const body = (save) => ({ model: model(), save, frame: curFrame(), points: points.map(p => p.kind === 'point' ? { id: p.ref, img: p.img, pitch: lmById[p.ref].pitch } : { line_id: p.ref, img: p.img, line: { axis: lineById[p.ref].axis, value: lineById[p.ref].value } }) });
 
   // ---- 경기장 그림 ----
   const pitchSvg = $('pitch'), L = info.pitch.length, Wd = info.pitch.width, M = 5;
   pitchSvg.setAttribute('viewBox', [-L / 2 - M, -Wd / 2 - M, L + 2 * M, Wd + 2 * M].join(' '));
+  function drawPitch() {
+  pitchSvg.textContent = '';
   for (const s of info.shapes) pitchSvg.appendChild(svg('polyline', { class: 'ln', points: s.map(p => p.join(',')).join(' ') }));
   for (const l of info.lines) {
     const a = l.axis === 'y' ? [l.span[0], l.value, l.span[1], l.value] : [l.value, l.span[0], l.value, l.span[1]];
@@ -46,6 +54,26 @@
     hit.appendChild(svg('title', {})).textContent = l.name; hit.addEventListener('click', () => setTarget({ kind: 'point', ref: l.id }));
     pitchSvg.appendChild(dot); pitchSvg.appendChild(hit);
   }
+  }
+  drawPitch();
+
+  // ---- 경기장 표시 크기(작은 경기장) ----
+  const MARKS = ['circle', 'pen_depth', 'pen_width', 'goal_depth', 'goal_width'];
+  const isStd = () => MARKS.every(k => +info.pitch.marks[k] === +info.standard_marks[k]);
+  function showMarks() { for (const k of MARKS) $('mk_' + k).value = info.pitch.marks[k]; $('marksNote').textContent = isStd() ? '지금은 11인제 규격이에요. 작은 경기장이면 실제 크기를 넣어 주세요.' : '이 경기장의 크기를 쓰고 있어요.'; }
+  async function applyMarks(marks) {
+    $('marksMsg').textContent = '적용하는 중이에요.';
+    try {
+      const r = await fetch('/api/videos/' + encodeURIComponent(id) + '/pitch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ marks }) }), j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      Object.assign(info, j); lmById = Object.fromEntries(info.landmarks.map(l => [l.id, l])); lineById = Object.fromEntries(info.lines.map(l => [l.id, l]));
+      points = points.filter(p => p.kind === 'line' || lmById[p.ref]);      // 없어진 점(벌칙 호 끝 등)은 뺀다
+      drawPitch(); showMarks(); $('marksMsg').textContent = '적용했어요. 점의 위치가 바뀌었으니 다시 저장해 주세요.'; changed();
+    } catch (e) { $('marksMsg').textContent = '적용하지 못했어요: ' + e.message; }
+  }
+  $('marksApply').addEventListener('click', () => applyMarks(Object.fromEntries(MARKS.map(k => [k, $('mk_' + k).value]))));
+  $('marksStd').addEventListener('click', () => applyMarks({}));
+  $('marksBox').open = info.kind === 'phone' || !isStd(); showMarks();
   function setTarget(t) { target = t; selected = null; refresh(); }
   function nextTarget() {       // 점을 찍은 뒤 다음에 찍을 점을 미리 골라 둔다: 아직 안 찍은 점 중 방금 찍은 점에서 가까운 것
     if (!target || target.kind !== 'point') return;
@@ -148,16 +176,20 @@
   $('lens').addEventListener('change', changed);
   $('delBtn').addEventListener('click', () => { points = points.filter(q => q.key !== selected); selected = null; changed(); });
   $('clearBtn').addEventListener('click', () => { points = []; selected = null; result = null; changed(); });
-  $('time').addEventListener('input', () => { if (video.duration) video.currentTime = (info.video.t0 || 0) + ($('time').value / 1000) * Math.max(0, video.duration - (info.video.t0 || 0) - 0.1); });
+  $('time').addEventListener('input', () => {
+    if (video.duration) video.currentTime = t0 + ($('time').value / 1000) * Math.max(0, video.duration - t0 - 0.1);
+    if (points.length) $('saveMsg').textContent = '장면을 바꿨어요. 카메라가 움직이는 영상이면 이 장면에서 점을 다시 찍어 주세요.';
+  });
   $('saveBtn').addEventListener('click', async () => {
     $('saveBtn').disabled = true; $('saveMsg').textContent = '저장하고 거리·속도를 다시 계산하는 중이에요.';
     try {
       const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body(true)) }), j = await r.json();
       if (!r.ok) throw new Error(j.error || r.status);
-      result = j; dirty = false; $('saveMsg').textContent = '저장했어요. 복기 화면에 미니맵과 리포트가 열립니다.'; refresh();
+      result = j; dirty = false; $('saveMsg').textContent = done ? '저장했어요. 복기 화면에 미니맵과 리포트가 열립니다.' : '저장했어요. 다음 단계에서 분석을 시작하세요.'; $('nextBtn').hidden = false; refresh();
     } catch (e) { $('saveMsg').textContent = '저장하지 못했어요: ' + e.message; $('saveBtn').disabled = false; }
   });
-  video.addEventListener('loadeddata', () => { video.currentTime = (info.video.t0 || 0) + 0.05; }); video.addEventListener('seeked', draw);
+  const startFrame = info.saved ? info.saved.frame || 0 : 0;
+  video.addEventListener('loadeddata', () => { video.currentTime = t0 + (startFrame + 0.5) / fps; $('time').value = Math.round(1000 * startFrame / Math.max(1, info.video.frames)); }); video.addEventListener('seeked', draw);
   video.addEventListener('error', () => fail('영상 파일을 열지 못했어요.'));
   video.src = info.video.url;
   window.TLCal = { state: () => ({ points, target, selected, result, scale, cx, cy, model: model(), dirty }), setTarget, toView, zoomAt };

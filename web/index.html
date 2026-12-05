@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>터치라인 — 영상 올리기</title>
+<title>터치라인 — 영상 고르기</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<script defer src="flow.js"></script>
 <script defer src="home.js"></script>
 </head>
 <body>
@@ -13,23 +14,31 @@
   <header class="topbar">
     <div class="brand"><strong>터치라인</strong><span>같은 선수, 하나의 기록</span></div>
   </header>
+  <nav class="flow" data-step="1" aria-label="단계"></nav>
 
-  <section class="card" aria-label="영상 올리기">
-    <div class="card-head"><h2>경기 영상 올리기</h2><span id="uploadHint">고정된 카메라로 찍은 영상 · mp4, mov · 10분 이내</span></div>
-    <form id="uploadForm" class="form">
-      <label class="field">영상 파일<input type="file" id="file" name="file" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime" required></label>
-      <label class="field">영상 종류
-        <select id="kind" name="kind"><option value="panorama">파노라마 (경기장 전체)</option><option value="phone">스마트폰</option></select>
-      </label>
-      <label class="field">경기장 길이 (m)<input type="number" id="pitchLength" name="pitch_length" value="105" min="20" max="130" step="0.5"></label>
-      <label class="field">경기장 폭 (m)<input type="number" id="pitchWidth" name="pitch_width" value="68" min="15" max="100" step="0.5"></label>
-      <button type="submit" id="uploadBtn" class="btn green">올리고 처리 시작</button>
+  <section class="card" aria-label="영상 고르기">
+    <div class="card-head"><h2>① 어떤 영상인가요?</h2><span id="uploadHint">고정된 카메라로 찍은 영상 · mp4, mov · 10분 이내</span></div>
+    <form id="uploadForm" class="form" style="flex-direction:column;align-items:stretch">
+      <fieldset class="kind-grid" style="border:0;padding:0;margin:0">
+        <legend class="note" style="margin-bottom:8px">종류에 따라 검출 모델과 경기장 맞추는 방식이 달라집니다.</legend>
+        <label class="kind"><input type="radio" name="kind" value="panorama" checked>
+          <strong>파노라마 영상</strong><span>경기장 전체가 한 화면에 담긴 영상(여러 카메라를 이어 붙인 것).</span><em>추가 학습 YOLO11m · 화면 휨 보정</em></label>
+        <label class="kind"><input type="radio" name="kind" value="phone">
+          <strong>스마트폰 영상</strong><span>높은 곳에서 찍은 영상. 모서리가 잘려도 되고, 손 떨림은 보정할 수 있어요.</span><em>학습 전 YOLO11m (COCO) · 화면 흔들림 보정</em></label>
+      </fieldset>
+      <div class="form">
+        <label class="field" style="flex:1 1 300px">영상 파일<input type="file" id="file" name="file" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime" required></label>
+        <label class="field">경기장 길이 (m)<input type="number" id="pitchLength" name="pitch_length" value="105" min="20" max="130" step="0.5"></label>
+        <label class="field">경기장 폭 (m)<input type="number" id="pitchWidth" name="pitch_width" value="68" min="15" max="100" step="0.5"></label>
+        <button type="submit" id="uploadBtn" class="btn green">올리고 경기장 맞추기</button>
+      </div>
     </form>
     <p id="uploadMsg" class="note" role="status"></p>
+    <div id="upProgress" class="progress wide" hidden><i></i></div>
   </section>
 
   <section class="card" aria-label="올린 영상">
-    <div class="card-head"><h2>올린 영상</h2><span>처리가 끝나면 복기 화면이 열립니다</span></div>
+    <div class="card-head"><h2>올린 영상</h2><span>이어서 하거나 결과를 다시 볼 수 있어요</span></div>
     <div id="videoList" class="list"><p class="empty">아직 올린 영상이 없어요.</p></div>
   </section>
 </div>

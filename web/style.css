@@ -143,3 +143,30 @@ body:not(.no-pos) .only-no-pos{display:none}
 .cal-check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);min-height:32px}
 .part-list li.bad{color:#8A1F1F;font-weight:700}
 .part-list li.sel{background:#FFF3E8}
+/* 시연 흐름(12/5) */
+[hidden]{display:none !important}
+.flow{display:flex;flex-wrap:wrap;gap:8px}
+.flow-step{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid #C9CEC9;border-radius:8px;background:#fff;color:var(--muted);font-size:14px;text-decoration:none}
+a.flow-step{color:var(--green);border-color:var(--green)}
+a.flow-step:hover{background:#F1F8F3}
+.flow-step.now{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}
+.kind-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:700px){.kind-grid{grid-template-columns:1fr}}
+.kind{position:relative;display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+.kind input{position:absolute;opacity:0;pointer-events:none}
+.kind:has(input:checked){border:2px solid var(--green);background:#F1F8F3;padding:15px}
+.kind:has(input:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
+.kind strong{font-size:17px}
+.kind span{font-size:14px;color:var(--muted)}
+.kind em{font-style:normal;font-size:13px;color:var(--green)}
+.marks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.marks .field input{width:100%}
+.summary-list{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0;font-size:15px}
+.summary-list dt{color:var(--muted)}
+.summary-list dd{margin:0}
+.step-list{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:15px}
+.step-list li.st-done{color:var(--green)}
+.step-list li.st-now{font-weight:700}
+.step-list li.st-todo{color:var(--muted)}
+.progress.wide{width:100%;height:12px;border-radius:6px}
+.badge.ready{background:#E3ECF8;color:#1F4E9E}

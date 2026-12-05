@@ -3,17 +3,20 @@ import os
 from pathlib import Path
 import numpy as np
 
-# 영상 종류별 가중치. 파노라마용은 SoccerTrack v2로 추가 학습한 모델, 스마트폰용은 아직 미확인이라 기본 모델.
+# 영상 종류별 가중치(12/5 YOLO11s -> YOLO11m).
+# 파노라마: SoccerTrack v2로 추가 학습한 YOLO11m. 스마트폰: 학습 전(COCO) YOLO11m.
+# 추가 학습 모델은 IMG_7305에서 어두운 옷 팀을 거의 못 잡았다(화면당 8.5명, 학습 전 모델은 19.9명).
 WEIGHTS = {
-    'panorama': os.environ.get('TL_WEIGHTS_PANORAMA', 'weights/y11s_tile1280_e30_best.pt'),
-    'phone': os.environ.get('TL_WEIGHTS_PHONE', 'yolo11s.pt'),
+    'panorama': os.environ.get('TL_WEIGHTS_PANORAMA', 'weights/y11m_tile1280_e30_best.pt'),
+    'phone': os.environ.get('TL_WEIGHTS_PHONE', 'yolo11m.pt'),
 }
+LABELS = {'panorama': '추가 학습 YOLO11m', 'phone': '학습 전 YOLO11m (COCO)'}
 CONF = 0.05      # 낮게 저장해 두고 추적 단계에서 기준을 정한다
 BATCH = 4
 
 
-def detect(video: Path, kind: str, on_progress=lambda done, total: None) -> tuple[np.ndarray, dict]:
-    """영상 전체 프레임을 원본 해상도로 검출한다. 반환: (frame, x1, y1, x2, y2, conf) 배열과 정보."""
+def detect(video: Path, kind: str, on_progress=lambda done, total: None, f_start: int = 0, f_end: int | None = None) -> tuple[np.ndarray, dict]:
+    """[f_start, f_end) 프레임을 원본 해상도로 검출한다. 반환: (frame, x1, y1, x2, y2, conf) 배열과 정보."""
     import cv2
     import torch
     from ultralytics import YOLO          # 검출 환경이 없는 곳(개발용 PC)에서는 여기서 오류가 난다
@@ -22,17 +25,19 @@ def detect(video: Path, kind: str, on_progress=lambda done, total: None) -> tupl
     model = YOLO(weights)
     cap = cv2.VideoCapture(str(video))
     W, H, total = int(cap.get(3)), int(cap.get(4)), int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    imgsz = int(np.ceil(W / 32) * 32)
-    rows, buf, f = [], [], 0
+    imgsz = int(np.ceil(W / 32) * 32); f_end = total if f_end is None else min(f_end, total)
+    if f_start:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, f_start)
+    rows, buf, f = [], [], f_start
 
     def flush():
         nonlocal f
         for r in model.predict(buf, imgsz=imgsz, conf=CONF, classes=[0], device=0 if gpu else 'cpu', half=gpu, verbose=False):
             b = r.boxes
             rows.append(np.column_stack([np.full(len(b), f), b.xyxy.cpu().numpy(), b.conf.cpu().numpy()])); f += 1
-        buf.clear(); on_progress(f, total)
+        buf.clear(); on_progress(f - f_start, f_end - f_start)
 
-    while True:
+    while f + len(buf) < f_end:
         ok, frame = cap.read()
         if not ok:
             break

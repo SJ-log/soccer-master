@@ -6,6 +6,7 @@
 <title>터치라인 — 경기장 맞추기</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<script defer src="flow.js"></script>
 <script defer src="calibrate.js"></script>
 </head>
 <body>
@@ -14,7 +15,8 @@
     <div class="brand"><strong>터치라인</strong><span>경기장 맞추기</span></div>
     <nav class="tabs"><a id="linkWatch" class="tab" href="watch.html">복기 화면</a></nav>
   </header>
-  <div class="steps"><a href="index.html">영상 목록</a><span>·</span><span>영상 속 경기장 선의 위치를 알려 주면 거리와 속도를 잴 수 있습니다</span></div>
+  <nav class="flow" data-step="2" aria-label="단계"></nav>
+  <p class="note">영상 속 경기장 선의 위치를 알려 주면 거리와 속도를 잴 수 있어요. 점을 찍은 장면이 화면 흔들림 보정의 기준이 됩니다.</p>
   <p id="loadError" class="load-error" role="alert" hidden></p>
 
   <div class="stitch-grid">
@@ -32,6 +34,20 @@
     </section>
 
     <aside class="stitch-side">
+      <details id="marksBox" class="card" aria-label="경기장 표시 크기">
+        <summary style="cursor:pointer;font-weight:700;font-size:17px">경기장 표시 크기</summary>
+        <p id="marksNote" class="note"></p>
+        <div class="marks">
+          <label class="field">센터서클 반지름 (m)<input type="number" id="mk_circle" step="0.01" min="1" max="15"></label>
+          <span></span>
+          <label class="field">벌칙 구역 깊이 (m)<input type="number" id="mk_pen_depth" step="0.01" min="2" max="25"></label>
+          <label class="field">벌칙 구역 폭 (m)<input type="number" id="mk_pen_width" step="0.01" min="5" max="60"></label>
+          <label class="field">골 구역 깊이 (m)<input type="number" id="mk_goal_depth" step="0.01" min="1" max="10"></label>
+          <label class="field">골 구역 폭 (m)<input type="number" id="mk_goal_width" step="0.01" min="2" max="30"></label>
+        </div>
+        <div class="row"><button type="button" id="marksApply" class="btn">적용</button><button type="button" id="marksStd" class="btn">11인제 규격으로</button></div>
+        <p id="marksMsg" class="note" role="status"></p>
+      </details>
       <section class="card" aria-label="경기장 그림">
         <div class="card-head"><h2>① 경기장에서 고르기</h2><span>위쪽이 영상에서 먼 쪽</span></div>
         <svg id="pitch" class="cal-pitch" role="img" aria-label="경기장 그림. 점이나 선을 눌러 고릅니다"></svg>
@@ -45,6 +61,7 @@
         <ol id="pointList" class="part-list"></ol>
         <div class="row"><button type="button" id="saveBtn" class="btn green" disabled>저장</button><button type="button" id="delBtn" class="btn" disabled>고른 점 지우기</button><button type="button" id="clearBtn" class="btn" disabled>모두 지우기</button></div>
         <p id="saveMsg" class="note" role="status"></p>
+        <div class="row"><a id="nextBtn" class="btn green tab" href="settings.html" hidden>다음: 분석 설정</a><a id="skipLink" class="note" href="settings.html" hidden>경기장을 맞추지 않고 넘어가기 (복기만 가능)</a></div>
       </section>
     </aside>
   </div>

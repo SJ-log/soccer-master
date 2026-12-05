@@ -1,18 +1,40 @@
 """경기장 선과, 사용자가 찍을 수 있는 점의 목록. 좌표는 m, 원점은 경기장 중앙, x는 길이 방향.
 
-길이와 폭은 영상마다 다르게 받을 수 있지만, 벌칙 구역 같은 표시의 크기는 11인제 규격으로 고정한다.
-(풋살장처럼 표시 규격이 다른 경기장은 모서리·중앙선·중앙점만 맞다.)
+길이와 폭은 영상마다 받는다. 벌칙 구역 같은 표시의 크기도 받을 수 있다(12/5). 주지 않으면 11인제 규격이다.
+교내 경기장(66×40m)처럼 작은 경기장은 표시도 작아서(센터서클 반지름 5.8m, 벌칙 구역 깊이 10.1m), 규격으로 맞추면 평균 4.4m 틀렸다.
+
+표시 크기(marks, m): circle(센터서클 반지름), pen_depth·pen_width(벌칙 구역 깊이·폭), goal_depth·goal_width(골 구역 깊이·폭).
+벌칙점 거리와 골대 폭은 따로 받지 않고 규격과 같은 비율로 줄인다(Claude가 정한 값: 재기 어려운 표시라서).
 """
 import math
 
-PEN_DEPTH, PEN_HALF = 16.5, 20.16      # 벌칙 구역: 골라인에서 16.5m, 폭 40.32m
-GOAL_DEPTH, GOAL_HALF = 5.5, 9.16      # 골 구역: 5.5m, 폭 18.32m
-POST_HALF, SPOT, CIRCLE = 3.66, 11.0, 9.15
-ARC_HALF = math.sqrt(CIRCLE ** 2 - (PEN_DEPTH - SPOT) ** 2)       # 벌칙 호가 벌칙 구역 선과 만나는 곳
+STANDARD = dict(circle=9.15, pen_depth=16.5, pen_width=40.32, goal_depth=5.5, goal_width=18.32)
+LIMITS = dict(circle=(1, 15), pen_depth=(2, 25), pen_width=(5, 60), goal_depth=(1, 10), goal_width=(2, 30))
+SPOT_RATIO, POST_RATIO = 11.0 / 16.5, 7.32 / 18.32       # 벌칙점 거리 / 벌칙 구역 깊이, 골대 폭 / 골 구역 폭
 
 
-def landmarks(length: float, width: float) -> list[dict]:
+def marks_of(marks: dict | None) -> dict:
+    """빠진 값은 규격으로 채우고, 범위를 벗어나면 ValueError"""
+    out = dict(STANDARD)
+    for k, v in (marks or {}).items():
+        if k not in STANDARD or v is None or v == '':
+            continue
+        v = float(v); lo, hi = LIMITS[k]
+        if not lo <= v <= hi:
+            raise ValueError(f'표시 크기 {k}가 범위({lo}~{hi}m)를 벗어났습니다')
+        out[k] = v
+    return out
+
+
+def _dims(m):
+    m = marks_of(m); spot = m['pen_depth'] * SPOT_RATIO
+    arc = math.sqrt(m['circle'] ** 2 - (m['pen_depth'] - spot) ** 2) if m['circle'] > m['pen_depth'] - spot else None   # 벌칙 호가 벌칙 구역 선과 만나는 곳
+    return m['pen_depth'], m['pen_width'] / 2, m['goal_depth'], m['goal_width'] / 2, m['goal_width'] * POST_RATIO / 2, spot, m['circle'], arc
+
+
+def landmarks(length: float, width: float, marks: dict | None = None) -> list[dict]:
     """선이 만나는 곳: 화면에서 정확한 위치를 알 수 있는 점"""
+    PEN_DEPTH, PEN_HALF, GOAL_DEPTH, GOAL_HALF, POST_HALF, SPOT, CIRCLE, ARC_HALF = _dims(marks)
     hl, hw = length / 2, width / 2; out = []
     def add(key, name, x, y, group): out.append(dict(id=key, name=name, pitch=[round(x, 3), round(y, 3)], group=group))
     for sx, side in ((-1, '왼쪽'), (1, '오른쪽')):
@@ -24,7 +46,8 @@ def landmarks(length: float, width: float) -> list[dict]:
             add('goalLine' + k, f'{side} 골 구역 · 골라인 {far}', sx * hl, sy * GOAL_HALF, 'goal')
             add('goalIn' + k, f'{side} 골 구역 · 안쪽 모서리 {far}', sx * (hl - GOAL_DEPTH), sy * GOAL_HALF, 'goal')
             add('post' + k, f'{side} 골대 {far}', sx * hl, sy * POST_HALF, 'post')
-            add('arc' + k, f'{side} 벌칙 호 끝 {far}', sx * (hl - PEN_DEPTH), sy * ARC_HALF, 'arc')
+            if ARC_HALF is not None:
+                add('arc' + k, f'{side} 벌칙 호 끝 {far}', sx * (hl - PEN_DEPTH), sy * ARC_HALF, 'arc')
         add('spot' + ('L' if sx < 0 else 'R'), f'{side} 벌칙점', sx * (hl - SPOT), 0, 'spot')
     for sy, far in ((-1, '먼 쪽'), (1, '가까운 쪽')):
         k = 'F' if sy < 0 else 'N'
@@ -41,8 +64,9 @@ def lines(length: float, width: float) -> list[dict]:
             dict(id='halfway', name='중앙선', axis='x', value=0.0, span=[-hw, hw])]
 
 
-def shapes(length: float, width: float, step: float = 1.0) -> list[list[list[float]]]:
+def shapes(length: float, width: float, step: float = 1.0, marks: dict | None = None) -> list[list[list[float]]]:
     """경기장 선을 꺾은선으로. 그림을 그리거나, 영상 위에 다시 그려 맞춤 결과를 확인할 때 쓴다."""
+    PEN_DEPTH, PEN_HALF, GOAL_DEPTH, GOAL_HALF, _, SPOT, CIRCLE, ARC_HALF = _dims(marks)
     hl, hw = length / 2, width / 2
     def seg(a, b):
         n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / step) + 1)
@@ -52,8 +76,9 @@ def shapes(length: float, width: float, step: float = 1.0) -> list[list[list[flo
     def arc(cx, cy, r, a0, a1):
         n = max(8, int(abs(a1 - a0) * r / step)); return [[cx + r * math.cos(a0 + (a1 - a0) * i / n), cy + r * math.sin(a0 + (a1 - a0) * i / n)] for i in range(n + 1)]
     out = [seg((-hl, -hw), (hl, -hw)), seg((hl, -hw), (hl, hw)), seg((hl, hw), (-hl, hw)), seg((-hl, hw), (-hl, -hw)), seg((0, -hw), (0, hw)), arc(0, 0, CIRCLE, 0, 2 * math.pi)]
-    a = math.acos((PEN_DEPTH - SPOT) / CIRCLE)
+    a = math.acos((PEN_DEPTH - SPOT) / CIRCLE) if ARC_HALF is not None else None
     for s in (-1, 1):
         out += [rect(s * hl, s * (hl - PEN_DEPTH), PEN_HALF), rect(s * hl, s * (hl - GOAL_DEPTH), GOAL_HALF)]
-        out.append(arc(s * (hl - SPOT), 0, CIRCLE, -a, a) if s < 0 else arc(s * (hl - SPOT), 0, CIRCLE, math.pi - a, math.pi + a))
+        if a is not None:
+            out.append(arc(s * (hl - SPOT), 0, CIRCLE, -a, a) if s < 0 else arc(s * (hl - SPOT), 0, CIRCLE, math.pi - a, math.pi + a))
     return [[[round(x, 2), round(y, 2)] for x, y in line] for line in out]

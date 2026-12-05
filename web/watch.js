@@ -19,7 +19,7 @@ window.TLStart = function () {
   // ---------- 데이터 선택 ----------
   for (const key of ['gt', 'track']) if (SOURCES[key]) { const o = el('option', null, SOURCES[key].label); o.value = key; $('sourceSelect').appendChild(o); }
   function setSource(key) {
-    src = SOURCES[key]; players = src.players; byId = new Map(players.map(p => [p.id, p])); fps = src.clip.fps; frames = src.clip.frames; t0 = src.clip.t0 || 0;
+    src = SOURCES[key]; setMap(src.pitch); players = src.players; byId = new Map(players.map(p => [p.id, p])); fps = src.clip.fps; frames = src.clip.frames; t0 = src.clip.t0 || 0;
     if (!video.getAttribute('src')) video.src = src.clip.video;
     $('sourceNote').textContent = src.clip.label + ' · ' + src.note;
     document.body.classList.toggle('no-pos', !src.has_positions);
@@ -117,16 +117,22 @@ window.TLStart = function () {
     }
   }
   // 미니맵: 경기장 좌표(m) -> 캔버스 좌표. 영상과 같은 방향(카메라 쪽이 아래)이다.
-  const MAP = (() => { const L = 105, Wd = 68, k = Math.min((minimap.width - 30) / L, (minimap.height - 30) / Wd); return { k, ox: (minimap.width - L * k) / 2, oy: (minimap.height - Wd * k) / 2, L, Wd }; })();
+  // 경기장 크기와 표시 크기는 결과마다 다르다(작은 경기장. 12/5)
+  const STD = { circle: 9.15, pen_depth: 16.5, pen_width: 40.32, goal_depth: 5.5, goal_width: 18.32 };
+  let MAP = null;
+  function setMap(pitch) {
+    const L = (pitch && pitch.length) || 105, Wd = (pitch && pitch.width) || 68, k = Math.min((minimap.width - 30) / L, (minimap.height - 30) / Wd);
+    MAP = { k, ox: (minimap.width - L * k) / 2, oy: (minimap.height - Wd * k) / 2, L, Wd, m: Object.assign({}, STD, (pitch && pitch.marks) || {}) };
+  }
   const mx = (x) => MAP.ox + (x + MAP.L / 2) * MAP.k, my = (y) => MAP.oy + (y + MAP.Wd / 2) * MAP.k;
   function pitchLines(ctx) {
-    const k = MAP.k; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3;
-    ctx.strokeRect(mx(-52.5), my(-34), 105 * k, 68 * k);
-    ctx.beginPath(); ctx.moveTo(mx(0), my(-34)); ctx.lineTo(mx(0), my(34)); ctx.stroke();
-    ctx.beginPath(); ctx.arc(mx(0), my(0), 9.15 * k, 0, Math.PI * 2); ctx.stroke();
+    const k = MAP.k, hl = MAP.L / 2, hw = MAP.Wd / 2, m = MAP.m; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3;
+    ctx.strokeRect(mx(-hl), my(-hw), MAP.L * k, MAP.Wd * k);
+    ctx.beginPath(); ctx.moveTo(mx(0), my(-hw)); ctx.lineTo(mx(0), my(hw)); ctx.stroke();
+    ctx.beginPath(); ctx.arc(mx(0), my(0), m.circle * k, 0, Math.PI * 2); ctx.stroke();
     for (const s of [-1, 1]) {
-      ctx.strokeRect(s < 0 ? mx(-52.5) : mx(52.5 - 16.5), my(-20.16), 16.5 * k, 40.32 * k);
-      ctx.strokeRect(s < 0 ? mx(-52.5) : mx(52.5 - 5.5), my(-9.16), 5.5 * k, 18.32 * k);
+      ctx.strokeRect(s < 0 ? mx(-hl) : mx(hl - m.pen_depth), my(-m.pen_width / 2), m.pen_depth * k, m.pen_width * k);
+      ctx.strokeRect(s < 0 ? mx(-hl) : mx(hl - m.goal_depth), my(-m.goal_width / 2), m.goal_depth * k, m.goal_width * k);
     }
   }
   function drawMinimap() {
@@ -207,8 +213,9 @@ window.TLStart = function () {
       if (v >= 0.05) { const t = svg('text', { x: c * cw + cw / 2, y: r * ch + ch / 2 + 9, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 700, fill: v / zmax > 0.55 ? '#FFFFFF' : '#17211C' }); t.textContent = Math.round(v * 100) + '%'; z.appendChild(t); }
     }));
     const line = { fill: 'none', stroke: '#55605A', 'stroke-width': 4 };
-    z.appendChild(svg('rect', Object.assign({ x: 2, y: 2, width: 1046, height: 676 }, line))); z.appendChild(svg('line', Object.assign({ x1: 525, y1: 2, x2: 525, y2: 678 }, line))); z.appendChild(svg('circle', Object.assign({ cx: 525, cy: 340, r: 91.5 }, line)));
-    z.appendChild(svg('rect', Object.assign({ x: 2, y: 138.4, width: 165, height: 403.2 }, line))); z.appendChild(svg('rect', Object.assign({ x: 883, y: 138.4, width: 165, height: 403.2 }, line)));
+    const zx = 1050 / MAP.L, zy = 680 / MAP.Wd, m = MAP.m, ph = m.pen_width * zy, pd = m.pen_depth * zx;
+    z.appendChild(svg('rect', Object.assign({ x: 2, y: 2, width: 1046, height: 676 }, line))); z.appendChild(svg('line', Object.assign({ x1: 525, y1: 2, x2: 525, y2: 678 }, line))); z.appendChild(svg('ellipse', Object.assign({ cx: 525, cy: 340, rx: m.circle * zx, ry: m.circle * zy }, line)));
+    z.appendChild(svg('rect', Object.assign({ x: 2, y: 340 - ph / 2, width: pd, height: ph }, line))); z.appendChild(svg('rect', Object.assign({ x: 1048 - pd, y: 340 - ph / 2, width: pd, height: ph }, line)));
     // 빠르게 달린 장면
     const runs = $('runs'); runs.textContent = '';
     if (!sel.fast_runs.length) runs.appendChild(el('p', 'empty', '초속 ' + P.hsr + 'm 이상으로 ' + P.min_sec + '초 넘게 달린 장면이 없어요.'));

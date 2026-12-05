@@ -4,19 +4,22 @@
 
 | 방법 | 주소 | 하는 일 |
 |---|---|---|
-| POST | `/api/videos` | 영상 올리기(multipart). `file`, `kind`(`panorama`\|`phone`), `name`, `pitch_length`, `pitch_width`. 올리면 처리가 바로 시작된다 |
+| POST | `/api/videos` | 영상 올리기(multipart). `file`, `kind`(`panorama`\|`phone`), `name`, `pitch_length`, `pitch_width`. 올리면 영상 검사·재생용 변환만 하고 `ready`가 된다 |
 | GET | `/api/videos` | 올린 영상 목록과 처리 상태 |
 | GET | `/api/videos/{id}` | 영상 하나의 정보와 처리 상태 |
 | GET | `/api/videos/{id}/data` | 화면용 결과 |
 | GET | `/api/videos/{id}/calibration` | 경기장 맞추기 화면용 정보(찍을 수 있는 점·선, 경기장 그림, 저장된 결과) |
 | POST | `/api/videos/{id}/calibration` | 경기장 점 저장 → 위치와 지표 다시 계산 |
+| POST | `/api/videos/{id}/pitch` | 경기장 표시 크기 `{"marks": {"circle", "pen_depth", "pen_width", "goal_depth", "goal_width"}}`(빈 값은 규격). 바뀌면 맞춘 결과를 지운다 |
+| POST | `/api/videos/{id}/start` | 분석 시작 `{"start_sec", "end_sec", "stabilize"}`. 흔들림 보정은 경기장을 맞춘 뒤에만 |
 | GET | `/api/videos/{id}/players` | 저장된 기록 묶음 |
 | POST | `/api/videos/{id}/players` | 이은 기록 묶음 저장 → 지표 다시 계산 |
 | GET | `/media/{id}/video.mp4` | 재생용 영상 (구간 요청 지원) |
 
 ## 처리 상태 (`job`)
 
-`state`: `queued` → `running` → `done` 또는 `error`. `running`일 때 `step`(`probe`, `prepare`, `detect`, `track`, `package`), `step_label`, `progress`(0~1)가 있다.
+`phase`: `prepare`(올린 직후) 또는 `analyze`(분석 시작 뒤). `state`: `queued` → `running` → `ready`(준비 끝, 맞추기·설정 대기) / `done` 또는 `error`.
+`running`일 때 `step`(`probe`, `prepare`, `stabilize`, `detect`, `track`, `package`), `step_label`, `progress`(0~1)가 있다. 시연용 결과를 쓰면 `demo: true`.
 
 ## 경기장 맞추기
 
@@ -29,6 +32,7 @@
 - `img`는 영상 픽셀, `pitch`는 경기장 좌표(m, 원점은 경기장 중앙, x는 길이 방향).
 - 위치를 아는 점(`pitch`)은 선이 만나는 곳, 선 위의 점(`line`)은 어느 선 위인지만 아는 점(예: 터치라인 위 아무 곳, `y = ±폭/2`).
 - `model`: `plane`(평면 변환, 점 4개 이상) 또는 `lens`(렌즈 휨까지 맞춤, 위치를 아는 점 9개 이상). 생략하면 파노라마는 `lens`, 스마트폰은 `plane`.
+- `frame`: 점을 찍은 장면의 프레임 번호. 화면 흔들림 보정의 기준이 된다.
 - `save`: `false`면 저장하지 않고 결과만 돌려준다(찍는 동안 미리 보기). 기본값 `true`.
 - 응답: `model`, `points`, `line_points`, `residual_m`(찍은 점에서의 오차: 평균, 최대), `point_errors_m`(점마다의 오차, 보낸 순서), `overlay`(맞춘 결과로 경기장 선을 화면 좌표로 옮긴 꺾은선), `saved`.
 

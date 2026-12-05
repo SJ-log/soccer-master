@@ -6,6 +6,7 @@
 <title>터치라인 — 복기와 리포트</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<script defer src="flow.js"></script>
 <script defer src="core.js"></script>
 <script defer src="watch.js"></script>
 <script defer src="watch_boot.js"></script>
@@ -20,7 +21,8 @@
       <select id="sourceSelect" aria-label="데이터 선택" hidden></select>
     </nav>
   </header>
-  <div class="steps"><a href="index.html">영상 목록</a><span>·</span><a id="linkStitch" href="stitch.html">기록 잇기</a><span>·</span><a id="linkCalib" href="calibrate.html">경기장 맞추기</a></div>
+  <nav class="flow" data-step="5" data-reach="5" aria-label="단계"></nav>
+  <div class="steps"><span>더 하기:</span><a id="linkStitch" href="stitch.html">기록 잇기 (끊긴 기록을 한 선수로)</a><span>·</span><a id="linkCalib" href="calibrate.html">경기장 다시 맞추기</a></div>
   <p id="sourceNote" class="note"></p>
   <p class="hint only-no-pos">경기장을 아직 맞추지 않았어요. <a id="hintCalib" href="calibrate.html">경기장 맞추기</a>를 하면 미니맵과 리포트가 열립니다.</p>
   <p id="loadError" class="error" hidden></p>

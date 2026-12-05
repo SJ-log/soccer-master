@@ -1,7 +1,7 @@
 """처리 과정의 계산 부분 검사. GPU와 ultralytics 없이 돈다.  실행: python -m pytest -q"""
 import numpy as np
 import pytest
-from server.pipeline import metrics as M, positions as P, package, track as T
+from server.pipeline import metrics as M, positions as P, package, pitch, track as T
 
 FPS = 25
 
@@ -203,3 +203,37 @@ def test_package_with_calibration_and_user_groups():
     assert me['f0'] == 0 and me['n'] == 151 and len(me['pos']) == me['n'] * 2
     assert me['segments'] == [[0, 151]]          # 10프레임 빈 구간은 채워진다
     assert me['distance_m'] > 0 and [p['kind'] for p in d['players'][1:]] == ['track'] * 3
+
+
+def test_small_pitch_marks_move_the_landmarks():
+    std = {p['id']: p['pitch'] for p in pitch.landmarks(66, 40)}
+    small = {p['id']: p['pitch'] for p in pitch.landmarks(66, 40, dict(circle=5.8, pen_depth=10.1, pen_width=25.8, goal_depth=3.3, goal_width=11.6))}
+    assert std['circleF'] == [0, -9.15] and small['circleF'] == [0, -5.8]
+    assert small['penInLF'] == [-(33 - 10.1), -12.9] and small['cornerLF'] == std['cornerLF']
+    assert pitch.marks_of(None) == pitch.STANDARD and pitch.marks_of({'circle': ''}) == pitch.STANDARD
+    with pytest.raises(ValueError):
+        pitch.marks_of({'circle': 40})
+    assert len(pitch.shapes(66, 40, marks=dict(circle=2))) == 6 + 4      # 센터서클이 작아 벌칙 호가 없을 때도 그린다
+
+
+def test_stabilize_moves_points_into_the_calibrated_frame():
+    from server.pipeline import stabilize as SB
+    shift = lambda dx: np.array([[1, 0, dx], [0, 1, 0], [0, 0, 1.0]])
+    # 기준 화면은 0번. 카메라가 오른쪽으로 돌아 화면이 프레임마다 왼쪽으로 1px씩 밀린다: G(f)는 +f px
+    stab = dict(frames=np.array([0, 3, 6, 9]), G=np.array([shift(0), shift(3), np.full((3, 3), np.nan), shift(9)]), ref=0)
+    G = SB.per_frame(stab, 10)
+    assert G[5][0, 2] == pytest.approx(5) and G[6][0, 2] == pytest.approx(6)        # 사이와 못 맞춘 화면은 이어진다
+    p = SB.to_frame(np.array([[100.0, 50], [100, 50]]), np.array([5, 9]), G, target=2)
+    assert p[:, 0] == pytest.approx([103, 107]) and p[:, 1] == pytest.approx([50, 50])
+
+
+def test_package_uses_stabilization_only_with_calibration():
+    from server.pipeline import stabilize as SB
+    calib = P.fit([dict(img=i, pitch=p) for i, p in [([0, 0], [-52.5, -34]), ([1920, 0], [52.5, -34]), ([1920, 1080], [52.5, 34]), ([0, 1080], [-52.5, 34])]])
+    calib['frame'] = 0
+    t = _tracks(); moved = t.copy(); moved[:, 2] -= moved[:, 0] * 0.5        # 카메라가 움직여 박스가 프레임마다 0.5px씩 밀린 영상
+    G = np.array([[[1, 0, f * 0.5], [0, 1, 0], [0, 0, 1.0]] for f in range(210)])
+    stab = dict(frames=np.arange(210), G=G, ref=0)
+    a = package.build('abc12345', META, t, calib); b = package.build('abc12345', META, moved, calib, None, stab)
+    assert b['calibration']['stabilized'] and a['players'][0]['distance_m'] == pytest.approx(b['players'][0]['distance_m'], rel=1e-3)
+    assert package.build('abc12345', META, moved, None, None, stab)['has_positions'] is False
