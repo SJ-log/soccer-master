@@ -78,7 +78,10 @@ def prepare(video_id: str) -> None:
         _step(video_id, 'prepare'); play = d / 'video.mp4'
         if PR.browser_playable(info):
             if src.resolve() != play.resolve():
-                shutil.copyfile(src, play)
+                try:
+                    os.link(src, play)              # 같은 파일을 한 번 더 가리킨다(1.4GB 영상을 복사하면 수십 초가 걸린다)
+                except OSError:
+                    shutil.copyfile(src, play)
         else:
             PR.transcode(src, play); info = dict(PR.probe(play), source_codec=info['codec'])
         meta['video'] = info; store.write(video_id, 'meta.json', meta)
