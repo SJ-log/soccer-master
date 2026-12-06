@@ -21,6 +21,8 @@ window.TLStart = function () {
   function setSource(key) {
     src = SOURCES[key]; setMap(src.pitch); players = src.players; byId = new Map(players.map(p => [p.id, p])); fps = src.clip.fps; frames = src.clip.frames; t0 = src.clip.t0 || 0;
     if (!video.getAttribute('src')) video.src = src.clip.video;
+    // 영상 틀을 이 영상의 가로세로 비율로 맞춘다(박스는 틀 전체에 그려서, 비율이 다르면 영상과 어긋난다). 16:9처럼 높은 영상은 화면 높이의 70%까지만
+    const wrap = $('videoWrap'); wrap.style.aspectRatio = src.clip.width + ' / ' + src.clip.height; wrap.style.maxWidth = 'calc(70vh * ' + (src.clip.width / src.clip.height).toFixed(4) + ')'; wrap.style.margin = '0 auto';
     $('sourceNote').textContent = src.clip.label + ' · ' + src.note;
     document.body.classList.toggle('no-pos', !src.has_positions);
     buildChips(); buildLegend();
