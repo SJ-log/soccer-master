@@ -1,4 +1,4 @@
-"""터치라인 서버: 영상 접수, 처리 상태, 결과 전달, 화면 파일 제공.
+"""soccermaster 서버: 영상 접수, 처리 상태, 결과 전달, 화면 파일 제공.
 
 실행: uvicorn server.main:app --host 0.0.0.0 --port 8000
 """
@@ -10,7 +10,7 @@ from starlette.routing import Route, Mount
 from starlette.staticfiles import StaticFiles
 from . import store
 import numpy as np
-from .pipeline import run, positions, pitch
+from .pipeline import run, positions, pitch, package
 
 WEB = Path(__file__).resolve().parent.parent / 'web'
 KINDS = ('panorama', 'phone')
@@ -237,6 +237,42 @@ async def set_players(request):
     return JSONResponse(dict(my_players=sum(1 for p in data['players'] if p['kind'] == 'player')))
 
 
+NAME_MAX = 12
+
+
+async def set_name(request):
+    """기록 하나에 닉네임을 붙인다(빈 이름이면 지운다). 지표는 그대로라 결과 파일에서 이름만 바꾼다.
+    body: {"id": 14, "name": "민수"} -> {"id": 14, "name": "민수", "tag": "기록 #14"}"""
+    video_id = request.path_params['id']
+    try:
+        body = await request.json(); pid = body.get('id'); name = body.get('name', '')
+        if not isinstance(pid, int) or isinstance(pid, bool) or not isinstance(name, str):
+            return err('id(기록 번호)와 name(이름)이 필요합니다')
+        name = ' '.join(name.split())[:NAME_MAX]
+        data = store.read(video_id, 'data.json')
+        player = next((p for p in (data or {}).get('players', []) if p['id'] == pid), None)
+        if player is None:
+            return err('그 기록을 찾을 수 없습니다', 404)
+        if pid >= package.GROUP_ID0:                 # 이은 기록의 이름은 묶음과 함께 저장돼 있다
+            groups = store.read(video_id, 'players.json') or dict(players=[]); i = pid - package.GROUP_ID0
+            name = name or f'내 선수 {i + 1}'
+            if i < len(groups['players']):
+                groups['players'][i]['name'] = name; store.write(video_id, 'players.json', groups)
+        else:
+            names = store.read(video_id, 'names.json') or {}
+            if name:
+                names[str(pid)] = name
+            else:
+                names.pop(str(pid), None)
+            store.write(video_id, 'names.json', names); name = name or package.tag_of(pid)
+        player['name'] = name; player['tag'] = package.tag_of(pid); store.write(video_id, 'data.json', data)
+    except KeyError:
+        return err('영상을 찾을 수 없습니다', 404)
+    except (ValueError, TypeError, AttributeError) as e:
+        return err(str(e) or '요청 형식이 올바르지 않습니다')
+    return JSONResponse(dict(id=pid, name=name, tag=player['tag']))
+
+
 app = Starlette(routes=[
     Route('/api/videos', list_videos, methods=['GET']),
     Route('/api/videos', upload, methods=['POST']),
@@ -248,6 +284,7 @@ app = Starlette(routes=[
     Route('/api/videos/{id}/start', start_analysis, methods=['POST']),
     Route('/api/videos/{id}/players', get_players, methods=['GET']),
     Route('/api/videos/{id}/players', set_players, methods=['POST']),
+    Route('/api/videos/{id}/names', set_name, methods=['POST']),
     Route('/media/{id}/video.mp4', media, methods=['GET']),
     Mount('/', StaticFiles(directory=WEB, html=True)),
 ])

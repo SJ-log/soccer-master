@@ -51,7 +51,7 @@ def rebuild(video_id: str) -> dict:
     tracks = np.loadtxt(d / 'tracks.txt', delimiter=',').reshape(-1, 6)
     calib = calibration(video_id); groups = (store.read(video_id, 'players.json') or {}).get('players')
     stab = dict(np.load(d / 'stab.npz')) if (d / 'stab.npz').exists() and (store.read(video_id, 'settings.json') or {}).get('stabilize') else None
-    data = package.build(video_id, meta, tracks, calib, groups, stab); store.write(video_id, 'data.json', data); return data
+    data = package.build(video_id, meta, tracks, calib, groups, stab, store.read(video_id, 'names.json')); store.write(video_id, 'data.json', data); return data
 
 
 def has_tracks(video_id: str) -> bool:

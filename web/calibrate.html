@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>터치라인 — 경기장 맞추기</title>
-<link rel="icon" href="data:,">
+<title>soccermaster — 경기장 맞추기</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="stylesheet" href="style.css">
 <script defer src="flow.js"></script>
 <script defer src="calibrate.js"></script>
@@ -12,10 +12,10 @@
 <body>
 <div class="page">
   <header class="topbar">
-    <div class="brand"><strong>터치라인</strong><span>경기장 맞추기</span></div>
-    <nav class="tabs"><a id="linkWatch" class="tab" href="watch.html">복기 화면</a></nav>
+    <a class="brand" href="index.html" aria-label="soccermaster 처음 화면"><img src="logo.svg" alt="" width="30" height="30"><strong>soccer<b>master</b></strong></a>
+    <nav class="flow" data-step="2" aria-label="단계"></nav>
+    <nav class="nav"><a id="linkWatch" class="tab" href="watch.html">복기 화면</a></nav>
   </header>
-  <nav class="flow" data-step="2" aria-label="단계"></nav>
   <p class="note">영상 속 경기장 선의 위치를 알려 주면 거리와 속도를 잴 수 있어요. 점을 찍은 장면이 화면 흔들림 보정의 기준이 됩니다.</p>
   <p id="loadError" class="load-error" role="alert" hidden></p>
 

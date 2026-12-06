@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>터치라인 — 복기와 리포트</title>
-<link rel="icon" href="data:,">
+<title>soccermaster — 복기와 리포트</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="stylesheet" href="style.css">
 <script defer src="flow.js"></script>
 <script defer src="core.js"></script>
@@ -14,23 +14,33 @@
 <body>
 <div class="page">
   <header class="topbar">
-    <div class="brand"><strong>터치라인</strong><span>같은 선수, 하나의 기록</span></div>
+    <a class="brand" href="index.html" aria-label="soccermaster 처음 화면"><img src="logo.svg" alt="" width="30" height="30"><strong>soccer<b>master</b></strong></a>
+    <nav class="flow" data-step="5" data-reach="5" aria-label="단계"></nav>
     <nav class="nav" aria-label="화면 전환">
       <button type="button" id="tabReview" class="tab active">복기</button>
       <button type="button" id="tabReport" class="tab needs-pos">리포트</button>
+      <a id="linkStitch" class="btn orange stitch-btn" href="stitch.html" title="끊기거나 다른 선수로 넘어간 기록을 이어 한 선수의 기록으로 만듭니다">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <span>기록 잇기<small>끊긴 기록을 한 선수로</small></span></a>
       <select id="sourceSelect" aria-label="데이터 선택" hidden></select>
     </nav>
   </header>
-  <nav class="flow" data-step="5" data-reach="5" aria-label="단계"></nav>
-  <div class="steps"><span>더 하기:</span><a id="linkStitch" href="stitch.html">기록 잇기 (끊긴 기록을 한 선수로)</a><span>·</span><a id="linkCalib" href="calibrate.html">경기장 다시 맞추기</a></div>
-  <p id="sourceNote" class="note"></p>
   <p class="hint only-no-pos">경기장을 아직 맞추지 않았어요. <a id="hintCalib" href="calibrate.html">경기장 맞추기</a>를 하면 미니맵과 리포트가 열립니다.</p>
   <p id="loadError" class="error" hidden></p>
 
   <section class="chips" aria-label="선수 선택">
-    <div class="chips-head"><strong>선수 선택</strong><span>영상이나 미니맵에서 눌러도 선택됩니다</span></div>
-    <div id="chipGroups"></div>
+    <div id="chipGroups" title="영상이나 미니맵에서 눌러도 선택됩니다"></div>
+    <div class="rename">
+      <button type="button" id="renameBtn" class="tab small">닉네임 붙이기</button>
+      <form id="renameForm" hidden>
+        <label for="renameInput" id="renameLabel"></label>
+        <input id="renameInput" type="text" maxlength="12" placeholder="닉네임" autocomplete="off">
+        <button type="submit" class="btn green small">저장</button>
+        <button type="button" id="renameCancel" class="tab small">취소</button>
+      </form>
+    </div>
   </section>
+  <p id="renameMsg" class="error" role="alert" hidden></p>
 
   <main id="viewReview">
     <section class="card video-card" aria-label="경기 영상">
@@ -74,7 +84,7 @@
 
   <main id="viewReport" hidden>
     <section class="hero" aria-label="선수 요약">
-      <div><span id="repClip" class="hero-sub"></span><h1 id="repName"></h1></div>
+      <div class="hero-name"><h1 id="repName"></h1><span id="repClip" class="hero-sub"></span></div>
       <div id="repTitles" class="titles"></div>
     </section>
     <section class="advice" aria-label="한 줄 조언">
@@ -83,9 +93,10 @@
     </section>
     <section id="repTiles" class="tiles" aria-label="움직임 지표"></section>
     <div class="two">
-      <section class="card" aria-label="활동 구역">
-        <div class="card-head"><h2>활동 구역</h2><span>머문 시간 비율 · 진할수록 오래 머묾</span></div>
-        <svg id="zones" viewBox="0 0 1050 680" role="img" aria-label="활동 구역 지도"></svg>
+      <section class="card" aria-label="활동 구역 히트맵">
+        <div class="card-head"><h2>활동 구역 히트맵</h2><span>오래 머문 곳일수록 진한 색 · 올려 두면 그 근처에 머문 시간</span></div>
+        <div class="heat-wrap"><canvas id="heat" width="1050" height="680" role="img" aria-label="선수가 머문 위치의 히트맵"></canvas><div id="heatTip" class="heat-tip" hidden></div></div>
+        <div class="legend heat-legend"><span>적게 머묾</span><i class="heat-bar"></i><span>오래 머묾</span><span id="heatNote"></span></div>
       </section>
       <section class="card" aria-label="빠르게 달린 장면">
         <div class="card-head"><h2>빠르게 달린 장면</h2><span>누르면 복기 화면의 그 시각으로 이동</span></div>
@@ -96,6 +107,7 @@
     </div>
     <footer id="repFoot" class="foot"></footer>
   </main>
+  <p id="sourceNote" class="note foot-note"></p>
 </div>
 </body>
 </html>

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>터치라인 — 영상 고르기</title>
-<link rel="icon" href="data:,">
+<title>soccermaster — 영상 고르기</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="stylesheet" href="style.css">
 <script defer src="flow.js"></script>
 <script defer src="home.js"></script>
@@ -12,9 +12,10 @@
 <body>
 <div class="page">
   <header class="topbar">
-    <div class="brand"><strong>터치라인</strong><span>같은 선수, 하나의 기록</span></div>
+    <a class="brand" href="index.html" aria-label="soccermaster 처음 화면"><img src="logo.svg" alt="" width="30" height="30"><strong>soccer<b>master</b></strong></a>
+    <nav class="flow" data-step="1" aria-label="단계"></nav>
+    <span class="brand-sub">같은 선수, 하나의 기록</span>
   </header>
-  <nav class="flow" data-step="1" aria-label="단계"></nav>
 
   <section class="card" aria-label="영상 고르기">
     <div class="card-head"><h2>① 어떤 영상인가요?</h2><span id="uploadHint">고정된 카메라로 찍은 영상 · mp4, mov · 10분 이내</span></div>

@@ -205,6 +205,15 @@ def test_package_with_calibration_and_user_groups():
     assert me['distance_m'] > 0 and [p['kind'] for p in d['players'][1:]] == ['track'] * 3
 
 
+def test_nickname_replaces_the_track_name_but_keeps_its_tag():
+    t = _tracks(); tid = int(t[0, 1])
+    d = package.build('abc12345', META, t, None, None, None, {str(tid): '민수'})
+    by = {p['id']: p for p in d['players']}
+    assert by[tid]['name'] == '민수' and by[tid]['tag'] == f'기록 #{tid}'
+    others = [p for p in d['players'] if p['id'] != tid]
+    assert others and all(p['name'] == p['tag'] for p in others)
+
+
 def test_small_pitch_marks_move_the_landmarks():
     std = {p['id']: p['pitch'] for p in pitch.landmarks(66, 40)}
     small = {p['id']: p['pitch'] for p in pitch.landmarks(66, 40, dict(circle=5.8, pen_depth=10.1, pen_width=25.8, goal_depth=3.3, goal_width=11.6))}

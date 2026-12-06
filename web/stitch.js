@@ -1,4 +1,4 @@
-// 터치라인 — 기록 잇기: 끊기거나 다른 선수로 넘어간 기록을 사용자가 이어서 한 선수의 기록으로 만든다.
+// soccermaster — 기록 잇기: 끊기거나 다른 선수로 넘어간 기록을 사용자가 이어서 한 선수의 기록으로 만든다.
 (async function () {
   'use strict';
   const C = window.TLCore, S = C.stitch, $ = (id) => document.getElementById(id);

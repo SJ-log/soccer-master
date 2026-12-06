@@ -14,6 +14,7 @@
 | POST | `/api/videos/{id}/start` | 분석 시작 `{"start_sec", "end_sec", "stabilize"}`. 흔들림 보정은 경기장을 맞춘 뒤에만 |
 | GET | `/api/videos/{id}/players` | 저장된 기록 묶음 |
 | POST | `/api/videos/{id}/players` | 이은 기록 묶음 저장 → 지표 다시 계산 |
+| POST | `/api/videos/{id}/names` | 기록 하나에 닉네임 붙이기 `{"id": 14, "name": "민수"}` (12자까지, 빈 이름이면 지움). 지표는 다시 계산하지 않고 이름만 바꾼다 |
 | GET | `/media/{id}/video.mp4` | 재생용 영상 (구간 요청 지원) |
 
 ## 처리 상태 (`job`)
@@ -51,7 +52,7 @@ key, label, note, has_identity, has_positions
 clip      {id, label, fps, frames, width, height, video, t0}
 pitch     {length, width}
 params    {hsr, sprint, smooth_sec, min_sec, max_gap, grid}
-players[] {id, name, kind('player' 사용자가 이은 선수 | 'track' 자동 기록), f0, n, box[n×4], segments, observed_sec,
+players[] {id, name(닉네임이 있으면 닉네임), tag('기록 #14'처럼 닉네임과 상관없는 이름), kind('player' 사용자가 이은 선수 | 'track' 자동 기록), f0, n, box[n×4], segments, observed_sec,
            pos[n×2]            (경기장을 맞춘 뒤에만. cm 정수, 32767은 위치 없음)
            distance_m, avg_speed, top_speed, hsr_count, hsr_distance_m, sprint_count, zone_share, speed_1hz, fast_runs, jumps}
 ```

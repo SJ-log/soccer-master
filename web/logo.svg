@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="soccermaster">
+  <!-- 위에서 본 경기장 위에, 끊긴 기록을 이어 만든 한 선수의 이동 경로 -->
+  <rect width="64" height="64" rx="14" fill="#1B6B45"/>
+  <g fill="none" stroke="#FFFFFF" stroke-opacity=".5" stroke-width="2.5">
+    <rect x="9" y="13" width="46" height="38" rx="2"/>
+    <path d="M32 13v38"/>
+    <circle cx="32" cy="32" r="8"/>
+  </g>
+  <path d="M15 43 L26 24 L39 39 L50 20" fill="none" stroke="#FF9A4D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#FFFFFF" stroke="#FF9A4D" stroke-width="2.5">
+    <circle cx="15" cy="43" r="3.5"/>
+    <circle cx="26" cy="24" r="3.5"/>
+    <circle cx="39" cy="39" r="3.5"/>
+  </g>
+  <circle cx="50" cy="20" r="6" fill="#FF9A4D" stroke="#FFFFFF" stroke-width="2.5"/>
+</svg>

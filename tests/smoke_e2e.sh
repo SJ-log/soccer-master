@@ -21,6 +21,8 @@ echo "[구간 요청] $(curl -s -o /dev/null -w '%{http_code} %{size_download}' 
 FIRST=$(curl -sf "$BASE/api/videos/$ID/data" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['players'][0]['id'])")
 echo "[기록 잇기] $(curl -sf -H 'Content-Type: application/json' -d "{\"players\":[{\"name\":\"나\",\"parts\":[{\"track\":$FIRST}]}]}" "$BASE/api/videos/$ID/players")"
 curl -sf "$BASE/api/videos/$ID/data" | python3 -c "import json,sys;d=json.load(sys.stdin);p=d['players'][0];print('[다시 계산]',p['name'],p['kind'],'거리',p['distance_m'],'m, 최고',p['top_speed'],'m/s')"
+echo "[닉네임] $(curl -sf -H 'Content-Type: application/json' -d "{\"id\":$FIRST,\"name\":\"  민수  \"}" "$BASE/api/videos/$ID/names") $(curl -sf "$BASE/api/videos/$ID/data" | python3 -c "import json,sys;d=json.load(sys.stdin);print([(p['name'],p['tag']) for p in d['players'] if p['id']==$FIRST])")"
+echo "[닉네임 지우기] $(curl -sf -H 'Content-Type: application/json' -d "{\"id\":$FIRST,\"name\":\"\"}" "$BASE/api/videos/$ID/names") 없는 기록: $(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"id":987654,"name":"x"}' "$BASE/api/videos/$ID/names")"
 echo "[파노라마는 점 9개 이상] $(curl -s -H 'Content-Type: application/json' -d '{"points":[{"img":[300,250],"pitch":[-52.5,-34]},{"img":[3800,250],"pitch":[52.5,-34]},{"img":[4000,1000],"pitch":[52.5,34]},{"img":[100,1000],"pitch":[-52.5,34]}]}' "$BASE/api/videos/$ID/calibration")"
 echo "[잘못된 요청] $(curl -s -o /dev/null -w '%{http_code}' -F 'file=@'"$0" "$BASE/api/videos") $(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/videos/nope/data") $(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"points":[]}' "$BASE/api/videos/$ID/calibration")"
 echo "data=$TL_DATA id=$ID"

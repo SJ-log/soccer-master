@@ -1,4 +1,4 @@
-// 터치라인 — 복기 화면과 선수 리포트. 서버가 만든 결과(/api/videos/<id>/data)를 읽는다.
+// soccermaster — 복기 화면과 선수 리포트. 서버가 만든 결과(/api/videos/<id>/data)를 읽는다.
 window.TLStart = function () {
   'use strict';
   const C = window.TLCore, SOURCES = window.TL_SOURCES || {};
@@ -12,7 +12,7 @@ window.TLStart = function () {
   };
   const HI = '#FF9A4D', TRAIL_SEC = 30, CROP = [640, 360];
   const video = $('video'), overlay = $('overlay'), follow = $('follow'), minimap = $('minimap');
-  let src, players, byId, sel, fps = 25, frames = 1, t0 = 0, frame = 0, lastCenter = null, currentAdvice = null;
+  let src, players, byId, sel, videoId, fps = 25, frames = 1, t0 = 0, frame = 0, lastCenter = null, currentAdvice = null;
 
   if (!C || !Object.keys(SOURCES).length) { $('loadError').hidden = false; $('loadError').textContent = '처리 결과를 읽지 못했어요.'; return; }
 
@@ -23,20 +23,24 @@ window.TLStart = function () {
     if (!video.getAttribute('src')) video.src = src.clip.video;
     // 영상 틀을 이 영상의 가로세로 비율로 맞춘다(박스는 틀 전체에 그려서, 비율이 다르면 영상과 어긋난다). 16:9처럼 높은 영상은 화면 높이의 70%까지만
     const wrap = $('videoWrap'); wrap.style.aspectRatio = src.clip.width + ' / ' + src.clip.height; wrap.style.maxWidth = 'calc(70vh * ' + (src.clip.width / src.clip.height).toFixed(4) + ')'; wrap.style.margin = '0 auto';
-    $('sourceNote').textContent = src.clip.label + ' · ' + src.note;
+    $('sourceNote').textContent = src.clip.label + ' · ' + src.note; videoId = src.clip.id;
     document.body.classList.toggle('no-pos', !src.has_positions);
     buildChips(); buildLegend();
     const def = players[0];
     select(def.id);
   }
   function label(p) { return p.name + (p.role === 1 ? ' (골키퍼)' : ''); }
+  // 닉네임과 상관없이 그 기록을 가리키는 이름(예: 기록 #14). 닉네임을 붙였을 때만 이름 옆에 작게 보여 준다
+  const tagOf = (p) => p.tag || (p.kind === 'track' ? '기록 #' + p.id : '');
+  const nicked = (p) => !src.has_identity && !!tagOf(p) && p.name !== tagOf(p);
   function buildChips() {
     const box = $('chipGroups'); box.textContent = '';
     const groups = src.has_identity ? [0, 1].map(t => [TEAM[t].name, players.filter(p => p.team === t).sort((a, b) => a.role - b.role || a.jersey - b.jersey)]) : [['기록', players]];
     for (const [name, list] of groups) {
       const row = el('div', 'chip-row'); row.appendChild(el('span', null, name));
       for (const p of list) {
-        const b = el('button', 'chip', src.has_identity ? label(p) : p.name + ' · ' + C.fmtTime(p.observed_sec)); b.type = 'button'; b.dataset.id = p.id;
+        const b = el('button', 'chip', src.has_identity ? label(p) : p.name); b.type = 'button'; b.dataset.id = p.id;
+        if (!src.has_identity) { if (nicked(p)) { b.classList.add('nick'); b.title = tagOf(p); b.appendChild(el('small', null, tagOf(p).replace('기록 ', ''))); } b.appendChild(el('small', null, C.fmtTime(p.observed_sec))); }
         b.addEventListener('click', () => select(p.id)); row.appendChild(b);
       }
       box.appendChild(row);
@@ -52,8 +56,30 @@ window.TLStart = function () {
     if (!byId.has(id)) return; sel = byId.get(id); lastCenter = null;
     document.querySelectorAll('.chip').forEach(c => { const on = Number(c.dataset.id) === id; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); });
     $('followTitle').textContent = '확대 화면 · ' + label(sel) + ' 따라가기';
+    const chip = document.querySelector('.chip.sel'); if (chip && chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    closeRename(); $('renameBtn').hidden = src.has_identity; $('renameBtn').textContent = nicked(sel) || sel.kind !== 'track' ? '이름 바꾸기' : '닉네임 붙이기';
     renderTimeline(); renderSummary(); renderReport(); draw();
   }
+
+  // ---------- 닉네임 ----------
+  // 기록에 이름을 붙인다. 화면은 바로 바꾸고 서버에는 뒤에서 저장한다(실패하면 되돌리고 알린다)
+  function closeRename() { $('renameForm').hidden = true; $('renameBtn').hidden = false; }
+  $('renameBtn').addEventListener('click', () => {
+    $('renameLabel').textContent = tagOf(sel) + (nicked(sel) && sel.kind === 'track' ? ' · 지우려면 비우고 저장' : '');
+    $('renameInput').value = nicked(sel) || sel.kind !== 'track' ? sel.name : ''; $('renameForm').hidden = false; $('renameBtn').hidden = true; $('renameInput').focus(); $('renameInput').select();
+  });
+  $('renameCancel').addEventListener('click', closeRename);
+  $('renameInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRename(); });
+  $('renameForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); const p = sel, before = p.name, name = $('renameInput').value.trim().replace(/\s+/g, ' ').slice(0, 12);
+    const apply = (n) => { p.name = n; buildChips(); select(sel.id); };
+    $('renameMsg').hidden = true; apply(name || (p.kind === 'track' ? tagOf(p) : before));
+    try {
+      const r = await fetch('/api/videos/' + encodeURIComponent(videoId) + '/names', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, name }) });
+      const out = await r.json(); if (!r.ok) throw new Error(out.error || '이름을 저장하지 못했어요.');
+      if (out.name !== p.name) apply(out.name);
+    } catch (err) { apply(before); $('renameMsg').hidden = false; $('renameMsg').textContent = (err && err.message) || '이름을 저장하지 못했어요.'; }
+  });
 
   // ---------- 영상과 프레임 ----------
   const seekFrame = (f) => { video.currentTime = Math.min(video.duration || 1e9, t0 + (C.clamp(f, 0, frames - 1) + 0.5) / fps); };
@@ -127,14 +153,15 @@ window.TLStart = function () {
     MAP = { k, ox: (minimap.width - L * k) / 2, oy: (minimap.height - Wd * k) / 2, L, Wd, m: Object.assign({}, STD, (pitch && pitch.marks) || {}) };
   }
   const mx = (x) => MAP.ox + (x + MAP.L / 2) * MAP.k, my = (y) => MAP.oy + (y + MAP.Wd / 2) * MAP.k;
-  function pitchLines(ctx) {
-    const k = MAP.k, hl = MAP.L / 2, hw = MAP.Wd / 2, m = MAP.m; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3;
-    ctx.strokeRect(mx(-hl), my(-hw), MAP.L * k, MAP.Wd * k);
-    ctx.beginPath(); ctx.moveTo(mx(0), my(-hw)); ctx.lineTo(mx(0), my(hw)); ctx.stroke();
-    ctx.beginPath(); ctx.arc(mx(0), my(0), m.circle * k, 0, Math.PI * 2); ctx.stroke();
+  function pitchLines(ctx, color, M) {      // M: 그릴 곳의 축척과 여백(없으면 미니맵)
+    M = M || MAP; const k = M.k, hl = M.L / 2, hw = M.Wd / 2, m = M.m, X = (x) => M.ox + (x + hl) * k, Y = (y) => M.oy + (y + hw) * k;
+    ctx.strokeStyle = color || '#FFFFFF'; ctx.lineWidth = 3;
+    ctx.strokeRect(X(-hl), Y(-hw), M.L * k, M.Wd * k);
+    ctx.beginPath(); ctx.moveTo(X(0), Y(-hw)); ctx.lineTo(X(0), Y(hw)); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X(0), Y(0), m.circle * k, 0, Math.PI * 2); ctx.stroke();
     for (const s of [-1, 1]) {
-      ctx.strokeRect(s < 0 ? mx(-hl) : mx(hl - m.pen_depth), my(-m.pen_width / 2), m.pen_depth * k, m.pen_width * k);
-      ctx.strokeRect(s < 0 ? mx(-hl) : mx(hl - m.goal_depth), my(-m.goal_width / 2), m.goal_depth * k, m.goal_width * k);
+      ctx.strokeRect(s < 0 ? X(-hl) : X(hl - m.pen_depth), Y(-m.pen_width / 2), m.pen_depth * k, m.pen_width * k);
+      ctx.strokeRect(s < 0 ? X(-hl) : X(hl - m.goal_depth), Y(-m.goal_width / 2), m.goal_depth * k, m.goal_width * k);
     }
   }
   function drawMinimap() {
@@ -198,7 +225,7 @@ window.TLStart = function () {
   function renderReport() {
     if (!src.has_positions) return;      // 경기장을 맞춘 뒤에만 리포트가 열린다
     const P = src.params;
-    $('repClip').textContent = src.clip.label + (src.has_identity ? ' · ' + TEAM[sel.team].name : ' · 추적 결과');
+    $('repClip').textContent = src.clip.label + (src.has_identity ? ' · ' + TEAM[sel.team].name : ' · 추적 결과') + (nicked(sel) ? ' · ' + tagOf(sel) : '');
     $('repName').textContent = label(sel) + (src.has_identity ? ' 선수 리포트' : ' 리포트');
     const tt = $('repTitles'); tt.textContent = ''; for (const t of sel.titles) tt.appendChild(el('span', null, t));
     currentAdvice = C.advice(sel, fps); $('repAdvice').textContent = currentAdvice.text; $('adviceBtn').hidden = currentAdvice.frame == null;
@@ -208,16 +235,7 @@ window.TLStart = function () {
     tiles.appendChild(tile('최고 속도', sel.top_speed.toFixed(2) + ' m/s', '시속 ' + (sel.top_speed * 3.6).toFixed(1) + 'km'));
     tiles.appendChild(tile('고속 달리기 (' + P.hsr + ' m/s 이상)', sel.hsr_count + '회 · ' + Math.round(sel.hsr_distance_m) + ' m'));
     tiles.appendChild(tile('스프린트 (' + P.sprint.toFixed(1) + ' m/s 이상)', sel.sprint_count + '회'));
-    // 활동 구역
-    const z = $('zones'); z.textContent = ''; const rows = sel.zone_share.length, cols = sel.zone_share[0].length, cw = 1050 / cols, ch = 680 / rows, zmax = Math.max(1e-9, ...sel.zone_share.flat());
-    sel.zone_share.forEach((row, r) => row.forEach((v, c) => {
-      z.appendChild(svg('rect', { x: c * cw, y: r * ch, width: cw, height: ch, fill: '#1B6B45', opacity: (v / zmax * 0.9).toFixed(3) }));
-      if (v >= 0.05) { const t = svg('text', { x: c * cw + cw / 2, y: r * ch + ch / 2 + 9, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 700, fill: v / zmax > 0.55 ? '#FFFFFF' : '#17211C' }); t.textContent = Math.round(v * 100) + '%'; z.appendChild(t); }
-    }));
-    const line = { fill: 'none', stroke: '#55605A', 'stroke-width': 4 };
-    const zx = 1050 / MAP.L, zy = 680 / MAP.Wd, m = MAP.m, ph = m.pen_width * zy, pd = m.pen_depth * zx;
-    z.appendChild(svg('rect', Object.assign({ x: 2, y: 2, width: 1046, height: 676 }, line))); z.appendChild(svg('line', Object.assign({ x1: 525, y1: 2, x2: 525, y2: 678 }, line))); z.appendChild(svg('ellipse', Object.assign({ cx: 525, cy: 340, rx: m.circle * zx, ry: m.circle * zy }, line)));
-    z.appendChild(svg('rect', Object.assign({ x: 2, y: 340 - ph / 2, width: pd, height: ph }, line))); z.appendChild(svg('rect', Object.assign({ x: 1048 - pd, y: 340 - ph / 2, width: pd, height: ph }, line)));
+    drawHeat();
     // 빠르게 달린 장면
     const runs = $('runs'); runs.textContent = '';
     if (!sel.fast_runs.length) runs.appendChild(el('p', 'empty', '초속 ' + P.hsr + 'm 이상으로 ' + P.min_sec + '초 넘게 달린 장면이 없어요.'));
@@ -235,8 +253,50 @@ window.TLStart = function () {
     v.forEach((s, i) => { if (s == null) flush(); else pts.push(X(i).toFixed(1) + ',' + Y(s).toFixed(1)); }); flush();
     const foot = $('repFoot'); foot.textContent = '';
     if (sel.jumps.length) foot.appendChild(el('span', null, '위치가 순간 이동한 지점 ' + sel.jumps.length + '곳(다른 선수로 기록이 넘어간 것으로 추정)의 앞뒤는 거리와 속도 계산에서 뺐어요'));
-    for (const t of [src.note, '속도는 위치를 ' + P.smooth_sec + '초 평균한 뒤 계산', '기록이 ' + (P.max_gap / fps) + '초 넘게 끊긴 구간은 거리에 넣지 않음']) foot.appendChild(el('span', null, t));
+    for (const t of ['속도는 위치를 ' + P.smooth_sec + '초 평균한 뒤 계산', '기록이 ' + (P.max_gap / fps) + '초 넘게 끊긴 구간은 거리에 넣지 않음']) foot.appendChild(el('span', null, t));
   }
+  // 활동 구역 히트맵: 머문 위치를 1m 칸에 쌓고(프레임 수 = 시간) 둥글게 퍼뜨려 그린다. 색은 한 가지, 오래 머문 곳일수록 진하다
+  const HEAT = [[255, 236, 214], [255, 200, 146], [255, 154, 77], [222, 111, 30], [180, 82, 15], [122, 31, 10]], HEAT_SIGMA = 2.5, HEAT_NEAR = 5;
+  let heat = null;
+  function heatColor(t) {      // 0..1 -> [r, g, b]
+    const x = C.clamp(t, 0, 1) * (HEAT.length - 1), i = Math.min(HEAT.length - 2, Math.floor(x)), f = x - i;
+    return [0, 1, 2].map(c => Math.round(HEAT[i][c] + (HEAT[i + 1][c] - HEAT[i][c]) * f));
+  }
+  function heatGrid(p) {
+    const L = Math.ceil(MAP.L), W = Math.ceil(MAP.Wd), raw = new Float32Array(L * W); let n = 0;
+    for (let i = 0; p.pos && i < p.n; i++) {
+      const x = p.pos[i * 2]; if (x === C.NONE) continue; n++;
+      const cx = Math.floor(x / 100 + MAP.L / 2), cy = Math.floor(p.pos[i * 2 + 1] / 100 + MAP.Wd / 2);
+      if (cx >= 0 && cy >= 0 && cx < L && cy < W) raw[cy * L + cx]++;
+    }
+    const r = Math.ceil(HEAT_SIGMA * 3), ker = []; for (let d = -r; d <= r; d++) ker.push(Math.exp(-d * d / (2 * HEAT_SIGMA * HEAT_SIGMA)));
+    const tmp = new Float32Array(L * W), out = new Float32Array(L * W);
+    for (let y = 0; y < W; y++) for (let x = 0; x < L; x++) { let s = 0; for (let d = -r; d <= r; d++) { const q = x + d; if (q >= 0 && q < L) s += raw[y * L + q] * ker[d + r]; } tmp[y * L + x] = s; }
+    for (let y = 0; y < W; y++) for (let x = 0; x < L; x++) { let s = 0; for (let d = -r; d <= r; d++) { const q = y + d; if (q >= 0 && q < W) s += tmp[q * L + x] * ker[d + r]; } out[y * L + x] = s; }
+    let max = 0; for (const v of out) if (v > max) max = v;
+    return { L, W, raw, out, max, n };
+  }
+  function drawHeat() {
+    const cv = $('heat'); cv.height = Math.round(cv.width * MAP.Wd / MAP.L); heat = heatGrid(sel); $('heatTip').hidden = true;
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#EAF1EC'; ctx.fillRect(0, 0, cv.width, cv.height);
+    if (heat.max > 0) {
+      const small = document.createElement('canvas'); small.width = heat.L; small.height = heat.W;
+      const sctx = small.getContext('2d'), img = sctx.createImageData(heat.L, heat.W);
+      for (let i = 0; i < heat.out.length; i++) { const t = heat.out[i] / heat.max, c = heatColor(t); img.data[i * 4] = c[0]; img.data[i * 4 + 1] = c[1]; img.data[i * 4 + 2] = c[2]; img.data[i * 4 + 3] = Math.round(255 * C.clamp(t / 0.06, 0, 1)); }
+      sctx.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(small, 0, 0, heat.L, heat.W, 0, 0, cv.width * heat.L / MAP.L, cv.height * heat.W / MAP.Wd);
+    }
+    const k = Math.min((cv.width - 4) / MAP.L, (cv.height - 4) / MAP.Wd);      // 경기장 선은 미니맵과 같은 그림을 이 캔버스 크기로
+    pitchLines(ctx, 'rgba(23,33,28,.5)', Object.assign({}, MAP, { k, ox: (cv.width - MAP.L * k) / 2, oy: (cv.height - MAP.Wd * k) / 2 }));
+    $('heatNote').textContent = heat.n ? '위치를 아는 ' + C.fmtTime(heat.n / fps) + ' 기준' : '위치 기록이 없어요';
+  }
+  $('heat').addEventListener('mousemove', (e) => {
+    if (!heat || !heat.n) return; const cv = $('heat'), r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * MAP.L, y = (e.clientY - r.top) / r.height * MAP.Wd;
+    let s = 0; for (let cy = Math.max(0, Math.floor(y - HEAT_NEAR)); cy <= Math.min(heat.W - 1, Math.floor(y + HEAT_NEAR)); cy++) for (let cx = Math.max(0, Math.floor(x - HEAT_NEAR)); cx <= Math.min(heat.L - 1, Math.floor(x + HEAT_NEAR)); cx++) if (Math.hypot(cx + 0.5 - x, cy + 0.5 - y) <= HEAT_NEAR) s += heat.raw[cy * heat.L + cx];
+    const tip = $('heatTip'); tip.hidden = false; tip.textContent = '이 근처(반경 ' + HEAT_NEAR + 'm)에 머문 시간 ' + C.fmtTime(s / fps) + ' · ' + Math.round(s / heat.n * 100) + '%';
+    tip.style.left = C.clamp(e.clientX - r.left, 110, r.width - 110) + 'px'; tip.style.top = Math.max(0, e.clientY - r.top - 40) + 'px';
+  });
+  $('heat').addEventListener('mouseleave', () => { $('heatTip').hidden = true; });
   $('adviceBtn').addEventListener('click', () => { if (currentAdvice && currentAdvice.frame != null) goScene(currentAdvice.frame); });
 
   // ---------- 화면 전환 ----------

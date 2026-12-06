@@ -52,8 +52,15 @@ def _titles(players):
             best['titles'].append(name)
 
 
-def build(video_id: str, meta: dict, tracks: np.ndarray, calib: dict | None = None, groups: list | None = None, stab: dict | None = None) -> dict:
-    """stab: 흔들림 보정 결과(stabilize.register의 반환값). 경기장을 맞췄을 때만 쓴다."""
+def tag_of(pid: int) -> str:
+    """닉네임과 상관없이 그 기록을 가리키는 이름"""
+    return '이은 기록' if pid >= GROUP_ID0 else f'기록 #{pid}'
+
+
+def build(video_id: str, meta: dict, tracks: np.ndarray, calib: dict | None = None, groups: list | None = None, stab: dict | None = None,
+          names: dict | None = None) -> dict:
+    """stab: 흔들림 보정 결과(stabilize.register의 반환값). 경기장을 맞췄을 때만 쓴다.
+    names: 사용자가 기록에 붙인 닉네임 {기록 번호(문자열): 이름}. 없는 기록은 '기록 #번호'로 부른다."""
     info = meta['video']; fps = info['fps']; pitch = (meta['pitch']['length'], meta['pitch']['width'])
     Gall = SB.per_frame(stab, info['frames']) if (stab is not None and calib) else None
     players = []
@@ -66,8 +73,10 @@ def build(video_id: str, meta: dict, tracks: np.ndarray, calib: dict | None = No
         r = tracks[tracks[:, 1] == tid]
         if len(r) >= MIN_TRACK:
             r = r[np.argsort(r[:, 0])]
-            raw.append(_player(tid, f'기록 #{tid}', 'track', r[:, [0, 2, 3, 4, 5]], fps, info['frames'], calib, pitch, Gall))
+            raw.append(_player(tid, (names or {}).get(str(tid)) or tag_of(tid), 'track', r[:, [0, 2, 3, 4, 5]], fps, info['frames'], calib, pitch, Gall))
     raw.sort(key=lambda p: -p['observed_sec'])
+    for p in players + raw:
+        p['tag'] = tag_of(p['id'])
     if calib:
         _titles(players if len(players) > 1 else raw)
     note = '시스템이 자동으로 만든 추적 결과입니다. 번호는 기록 번호이며 한 선수가 여러 기록으로 나뉠 수 있습니다.'
