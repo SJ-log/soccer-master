@@ -36,4 +36,18 @@ assert.strictEqual(cr.length, 1); assert.ok(cr[0].start <= 40 && cr[0].end >= 40
 const p6 = [{ track: 6, from: 55, to: 154 }]; c = S.candidates(tracks, byId, p6, -1, 25);
 assert.strictEqual(c[0].track, 5); assert.strictEqual(c[0].frame, 49);
 assert.deepStrictEqual(S.prepend(p6, byId, 5), [{ track: 5, from: 0, to: 49 }, { track: 6, from: 55, to: 154 }]);
+// 이음매 맞추기: 나는 오른쪽으로 달리고(프레임마다 2px) 다른 선수는 x=290에 서 있다. 프레임 95에 엇갈리고, 기록은 프레임 100에서 뒤바뀐다.
+// 8번 = 나(0~99) 뒤 다른 선수, 9번 = 다른 선수(0~99) 뒤 나
+const cross = (id, mine) => { const box = []; for (let i = 0; i < 200; i++) { const me = (i < 100) === mine, x = me ? 100 + i * 2 : 290; box.push(x, 400, 20, 60); } return { id, f0: 0, n: 200, box }; };
+const sw = { 8: cross(8, true), 9: cross(9, false) }, whole = [{ track: 8, from: 0, to: 199 }];
+for (const f of [85, 100, 112]) {       // 일찍 눌러도, 늦게 눌러도 이음매는 100으로 간다
+  const h = S.handover(S.cut(whole, f), sw, f, 9, 25), d = S.handover(whole, sw, f, 9, 25);
+  assert.deepStrictEqual(h.parts, [{ track: 8, from: 0, to: 99 }, { track: 9, from: 100, to: 199 }]); assert.strictEqual(h.frame, 100); assert.strictEqual(h.moved, 100 - f);
+  assert.deepStrictEqual(d.parts, h.parts);      // 자르지 않고 바로 자기 박스를 눌러도 같다
+}
+// 너무 멀리서 누르면(1.5초 밖) 옮기지 않는다. 자른 뒤 한참 지나 고르면 자른 곳 뒤로는 앞 기록을 늘리지 않는다
+assert.strictEqual(S.handover(whole, sw, 180, 9, 25).frame, 180);
+assert.deepStrictEqual(S.handover(S.cut(whole, 80), sw, 105, 9, 25).parts, [{ track: 8, from: 0, to: 79 }, { track: 9, from: 105, to: 199 }]);
+// 끊긴 뒤 새로 나타난 기록을 잇는 것은 그대로다
+assert.deepStrictEqual(S.handover([{ track: 1, from: 0, to: 99 }], byId, 110, 2, 25).parts, [{ track: 1, from: 0, to: 99 }, { track: 2, from: 110, to: 209 }]);
 console.log('core_stitch: 통과');

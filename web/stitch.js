@@ -21,7 +21,7 @@
   video.src = clip.video;
 
   // ---- 상태 ----
-  let parts = [], history = [], pending = null, rejected = new Set(), frame = 0, center = [W / 2, H / 2], crossings = [], dirty = false;
+  let parts = [], history = [], pending = null, rejected = new Set(), frame = 0, center = [W / 2, H / 2], crossings = [], dirty = false, seam = null;
   const first = (saved.players || [])[0];
   if (first && Array.isArray(first.parts)) {       // 저장된 기록 불러오기: 생략된 구간은 그 기록의 처음·끝으로 채운다
     parts = first.parts.filter(p => byId[p.track]).map(p => ({ track: p.track, from: Math.max(p.from == null ? 0 : p.from, byId[p.track].f0), to: Math.min(p.to == null ? 1e9 : p.to, byId[p.track].f0 + byId[p.track].n - 1) })).filter(p => p.from <= p.to);
@@ -30,7 +30,7 @@
   const time = (f) => C.fmtTime(f / fps), label = (tid) => '기록 #' + tid;
   const seek = (f) => { f = C.clamp(Math.round(f), 0, frames - 1); video.currentTime = (clip.t0 || 0) + (f + 0.5) / fps; frame = f; };
   const pause = () => { if (!video.paused) video.pause(); };
-  function apply(next) { history.push(parts); parts = next; pending = null; rejected = new Set(); dirty = true; refresh(); }
+  function apply(next, moved) { history.push(parts); parts = next; pending = null; rejected = new Set(); dirty = true; seam = moved || null; refresh(); }      // moved: 이음매를 옮겼으면 {frame, moved}
 
   // ---- 후보 ----
   function candidates() {
@@ -47,6 +47,8 @@
     crossings = parts.length ? S.crossings(tracks, byId, parts, 0.2, fps) : [];
     const range = S.range(parts), cand = candidates(), cb = $('cands'); cb.textContent = '';
     $('confirm').hidden = !pending;
+    $('seamBox').hidden = !seam || !!pending;
+    if (seam) $('seamText').textContent = '이음매를 ' + time(seam.frame) + '(멈춘 곳보다 ' + (Math.abs(seam.moved) / fps).toFixed(1) + '초 ' + (seam.moved < 0 ? '앞' : '뒤') + ')으로 맞췄어요. 두 기록을 이은 경로가 가장 매끄러운 순간이에요.';
     if (pending) {
       $('confirmText').textContent = pending.dir === 0 ? (parts.length ? time(pending.frame) + '부터 ' + label(pending.track) + '(노란 박스)이 나인가요?' : label(pending.track) + '(노란 박스)이 나인가요?')
         : pending.dir > 0 ? '끊긴 뒤에 나타난 ' + label(pending.track) + '(노란 박스)이 나인가요?' : '내 기록 앞의 ' + label(pending.track) + '(노란 박스)이 나인가요?';
@@ -121,7 +123,9 @@
     const [a] = S.range(parts);
     if (p.frame < a) return apply(S.prepend(parts, byId, p.track));
     const [, end] = S.range(parts), t0 = byId[p.track].f0;
-    apply(S.continueFrom(parts, byId, p.frame > end && t0 > end ? t0 : p.frame, p.track));     // 내 기록이 끝난 뒤에 새로 생긴 기록이면 그 기록의 처음부터 쓴다
+    // 내 기록이 끝난 뒤에 새로 생긴 기록이면 그 기록의 처음부터 쓴다. 옆에 있던 기록으로 갈아타는 것이면 이음매를 가장 매끄러운 프레임으로 옮긴다
+    const h = S.handover(parts, byId, p.frame > end && t0 > end ? t0 : p.frame, p.track, fps);
+    apply(h.parts, h.moved ? h : null);
   }
   overlay.addEventListener('click', (e) => { const r = overlay.getBoundingClientRect(); pick(C.pickBox(tracks, frame, (e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H, 45)); });
   zoom.addEventListener('click', (e) => {
@@ -131,7 +135,8 @@
   $('yesBtn').addEventListener('click', accept);
   $('noBtn').addEventListener('click', () => { if (pending && pending.dir !== 0) rejected.add(pending.track); pending = null; refresh(); });
   $('cutBtn').addEventListener('click', () => { pause(); apply(S.cut(parts, frame)); });
-  $('undoBtn').addEventListener('click', () => { if (history.length) { parts = history.pop(); pending = null; rejected = new Set(); dirty = true; refresh(); } });
+  $('undoBtn').addEventListener('click', () => { if (history.length) { parts = history.pop(); pending = null; rejected = new Set(); dirty = true; seam = null; refresh(); } });
+  $('seamBtn').addEventListener('click', () => { if (!seam) return; seek(seam.frame - fps); const pr = video.play(); if (pr && pr.catch) pr.catch(() => {}); });
   $('resetBtn').addEventListener('click', () => apply([]));
   function jump(dir) {
     if (!crossings.length) return; pause();

@@ -138,6 +138,8 @@ body:not(.no-pos) .only-no-pos{display:none}
 .todo-text{margin:0;font-size:16px;line-height:1.5}
 .confirm{margin-top:12px;padding:12px;border-radius:8px;background:#FFF3E8;border:1px solid #E8B98A}
 .confirm p{margin:0;font-size:15px;font-weight:700;color:#5A2A05}
+.seam{margin-top:10px;padding:10px 12px;border-radius:8px;background:#EAF1EC;font-size:14px}
+.seam p{margin:0 0 4px}
 .part-list{margin:0 0 12px;padding-left:22px;font-size:14px;line-height:1.7;color:var(--ink)}
 .part-list:empty::before{content:"아직 고른 기록이 없어요";color:var(--muted);margin-left:-22px}
 #zoom{cursor:pointer;display:block;width:100%;height:auto}

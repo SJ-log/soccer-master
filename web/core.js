@@ -74,6 +74,39 @@
       const from = Math.max(f, t.f0); if (from <= last(t)) out.push({ track, from, to: last(t) });
       return out;
     },
+    // 이음매 맞추기. 사람이 멈춘 프레임은 추적기가 두 선수의 기록을 맞바꾼 프레임과 조금 어긋나기 마련이라,
+    // 멈춘 곳에서 그대로 갈아타면 그 사이 잠깐 다른 선수가 내 기록에 들어간다(나 → 다른 선수 → 나. 12/7).
+    // f의 앞뒤 SNAP_SEC초 안의 프레임마다 "여기서 앞 기록(a)에서 갈아탈 기록(b)으로 넘어간다"고 해 보고, 이어 붙인 발 위치의 경로가 가장 매끄러운 곳을 고른다.
+    // 매끄러움 = 그 구간에서 프레임 사이 움직임이 바뀐 양(가속도 크기)의 합. 잘못된 곳에서 넘어가면 다른 선수에게 갔다 오느라 두 번 튄다.
+    // (넘어가는 순간의 거리만 보면 두 선수가 엇갈리는 한가운데가 뽑혀서, 실제로 뒤바뀐 프레임과 다를 수 있다)
+    // lo~hi: 이음매가 놓일 수 있는 범위. 고른 곳에서도 박스 높이의 SNAP_MAX배보다 크게 튀면(엇갈린 것이 아니면) f 그대로 둔다
+    SNAP_SEC: 1.5, SNAP_MAX: 0.6,
+    snap(byId, a, b, f, fps, lo, hi) {
+      const A = byId[a], B = byId[b], w = Math.round(stitch.SNAP_SEC * fps), t0 = f - w - 2, t1 = f + w + 2;
+      const fa = [], fb = []; for (let t = t0; t <= t1; t++) { const p = boxAt(A, t), q = boxAt(B, t); fa.push(p ? foot(p) : null); fb.push(q ? foot(q) : null); }
+      const at = (g, t) => (t < g ? fa : fb)[t - t0];        // g에서 넘어간다고 할 때 t의 발 위치
+      const rough = (g) => { let s = 0; for (let t = t0 + 1; t < t1; t++) { const u = at(g, t - 1), v = at(g, t), x = at(g, t + 1); if (u && v && x) s += Math.hypot(x[0] - 2 * v[0] + u[0], x[1] - 2 * v[1] + u[1]); } return s; };
+      const jump = (g) => { const p = boxAt(A, g - 1), q = boxAt(B, g); return p && q ? Math.hypot(foot(q)[0] - foot(p)[0], foot(q)[1] - foot(p)[1]) / Math.max(p[3], q[3]) : null; };
+      let best = null;
+      for (let g = Math.max(f - w, lo); g <= Math.min(f + w, hi); g++) {
+        if (jump(g) == null) continue; const c = rough(g);
+        if (!best || c < best.c - 1e-9 || (c <= best.c + 1e-9 && Math.abs(g - f) < Math.abs(best.g - f))) best = { g, c };
+      }
+      return best && jump(best.g) <= stitch.SNAP_MAX && (jump(f) == null || best.c < rough(f) - 1e-9) ? best.g : f;
+    },
+    // f쯤부터는 이 기록이 나다: 이음매를 맞춘 뒤 잇는다. 반환 {parts, frame(실제 이음매), moved(옮긴 프레임 수)}
+    handover(parts, byId, f, track, fps) {
+      let prev = null; for (const p of parts) if (p.from < f) prev = p;
+      const plain = () => ({ parts: stitch.continueFrom(parts, byId, f, track), frame: f, moved: 0 });
+      if (!prev || prev.track === track || !byId[track]) return plain();
+      // 앞 조각이 f까지 이어져 있을 때만(바로 앞에서 자른 경우 포함) 그 기록을 f 뒤로 더 쓸 수 있다. 떨어져 있으면 앞으로만 당긴다
+      const A = byId[prev.track], joined = prev.to >= f - 1, hi = joined ? last(A) + 1 : prev.to + 1;
+      const g = stitch.snap(byId, prev.track, track, f, fps, Math.max(prev.from + 1, byId[track].f0), Math.min(hi, last(byId[track])));
+      if (g === f) return plain();
+      const out = []; for (const p of parts) { if (p === prev) break; out.push(p); }
+      out.push({ track: prev.track, from: prev.from, to: Math.min(joined ? last(A) : prev.to, g - 1) });
+      return { parts: stitch.continueFrom(out, byId, g, track), frame: g, moved: g - f };
+    },
     // 내 기록이 시작되기 전 구간을 이 기록으로 채운다
     prepend(parts, byId, track) {
       const t = byId[track], to = Math.min(parts[0].from - 1, last(t));
