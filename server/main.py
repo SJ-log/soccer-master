@@ -18,6 +18,13 @@ EXTS = ('.mp4', '.mov', '.m4v')
 MAX_MB = float(os.environ.get('TL_MAX_MB', 2048))
 
 
+class FreshStatic(StaticFiles):
+    """화면 파일은 열 때마다 서버에 바뀌었는지 묻게 한다. 이 표시가 없으면 브라우저가 예전 스크립트를 몇 시간씩 그대로 써서,
+    새 화면에 옛 스크립트가 붙어 복기 화면이 비어 보였다(12/7)."""
+    async def get_response(self, path, scope):
+        r = await super().get_response(path, scope); r.headers['Cache-Control'] = 'no-cache'; return r
+
+
 def err(message: str, status: int = 400):
     return JSONResponse(dict(error=message), status_code=status)
 
@@ -286,5 +293,5 @@ app = Starlette(routes=[
     Route('/api/videos/{id}/players', set_players, methods=['POST']),
     Route('/api/videos/{id}/names', set_name, methods=['POST']),
     Route('/media/{id}/video.mp4', media, methods=['GET']),
-    Mount('/', StaticFiles(directory=WEB, html=True)),
+    Mount('/', FreshStatic(directory=WEB, html=True)),
 ])
