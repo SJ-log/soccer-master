@@ -108,13 +108,24 @@
     if (n < min) st.textContent = '선이 만나는 점을 ' + (min - n) + '개 더 찍으면 맞춰 볼 수 있어요. (' + good + '개 이상을 권해요)';
     else if (!result) st.textContent = '맞추는 중이에요.';
     else if (result.error) st.textContent = result.error;
-    else st.textContent = '찍은 점에서 평균 ' + result.residual_m.mean.toFixed(2) + 'm, 최대 ' + result.residual_m.max.toFixed(2) + 'm 어긋나요. 영상 위의 노란 선이 실제 선과 겹치는지 확대해서 확인해 주세요.' + (n < good ? ' 점을 ' + good + '개 이상 찍으면 더 믿을 수 있어요.' : '');
+    // 결과는 한 줄로: 찍은 점들이 서로 맞는지만 말하고, 맞지 않는 점만 따로 보여 준다(12/7 사용자 요청. 점마다의 수치는 접어 둔다)
+    const errs = result && !result.error && result.point_errors_m && result.point_errors_m.length === points.length ? result.point_errors_m : null;
+    const nameOf = (p) => p.kind === 'point' ? lmById[p.ref].name : lineById[p.ref].name + ' 위';
+    const goTo = (p) => { selected = p.key; target = null; cx = p.img[0]; cy = p.img[1]; if (scale < 1) scale = 1; refresh(); };
+    const bad = errs ? points.filter((p, i) => errs[i] > BAD_M) : [], fitted = n >= min && result && !result.error;
+    const off = fitted && (bad.length > 0 || (!errs && result.residual_m.max > BAD_M));      // 저장된 결과를 불러온 직후에는 점마다의 값이 없어 최댓값으로 본다
+    st.classList.toggle('cal-ok', !!fitted && !off); st.classList.toggle('cal-warn', !!off);
+    if (fitted) st.textContent = bad.length ? '점 ' + bad.length + '개가 나머지 점들과 맞지 않아요. 눌러서 다시 찍거나 지워 주세요.' : off ? '일부 점이 나머지 점들과 맞지 않아요. 점을 다시 확인해 주세요.'
+      : '잘 맞아요. 영상 위의 노란 선이 실제 선과 겹치면 저장하세요.' + (n < good ? ' 점을 ' + good + '개까지 찍으면 더 정확해져요.' : '');
+    const bl = $('badList'); bl.textContent = '';
+    for (const p of bad) { const li = el('li'), b = el('button', 'link-btn', nameOf(p)); b.type = 'button'; b.addEventListener('click', () => goTo(p)); li.appendChild(b); bl.appendChild(li); }
+    $('allPoints').hidden = !points.length;
     const list = $('pointList'); list.textContent = '';
     points.forEach((p, i) => {
-      const err = result && result.point_errors_m && result.point_errors_m.length === points.length ? result.point_errors_m[i] : null;
-      const li = el('li', (err != null && err > BAD_M ? 'bad ' : '') + (selected === p.key ? 'sel' : '')), b = el('button', 'link-btn', p.kind === 'point' ? lmById[p.ref].name : lineById[p.ref].name + ' 위');
-      b.type = 'button'; b.addEventListener('click', () => { selected = p.key; target = null; cx = p.img[0]; cy = p.img[1]; if (scale < 1) scale = 1; refresh(); });
-      li.appendChild(b); if (err != null) li.appendChild(document.createTextNode(' · ' + err.toFixed(2) + 'm' + (err > BAD_M ? ' — 다시 확인' : ''))); list.appendChild(li);
+      const err = errs ? errs[i] : null;
+      const li = el('li', (err != null && err > BAD_M ? 'bad ' : '') + (selected === p.key ? 'sel' : '')), b = el('button', 'link-btn', nameOf(p));
+      b.type = 'button'; b.addEventListener('click', () => goTo(p));
+      li.appendChild(b); if (err != null) li.appendChild(document.createTextNode(' · ' + err.toFixed(2) + 'm')); list.appendChild(li);
     });
     $('delBtn').disabled = selected == null; $('clearBtn').disabled = !points.length;
     $('saveBtn').disabled = !(dirty && result && !result.error && n >= min);

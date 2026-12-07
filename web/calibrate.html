@@ -58,7 +58,12 @@
         <div class="card-head"><h2>② 결과 확인</h2><span id="counts"></span></div>
         <label class="cal-check"><input type="checkbox" id="lens"> 화면이 휘어 있음 (파노라마)</label>
         <p id="status" class="todo-text"></p>
-        <ol id="pointList" class="part-list"></ol>
+        <ul id="badList" class="bad-list"></ul>
+        <details id="allPoints" class="cal-all">
+          <summary>찍은 점 모두 보기</summary>
+          <p class="note">점마다, 나머지 점들로 맞춘 결과와 얼마나 떨어져 있는지예요. 이름을 누르면 그 점으로 갑니다.</p>
+          <ol id="pointList" class="part-list"></ol>
+        </details>
         <div class="row"><button type="button" id="saveBtn" class="btn green" disabled>저장</button><button type="button" id="delBtn" class="btn" disabled>고른 점 지우기</button><button type="button" id="clearBtn" class="btn" disabled>모두 지우기</button></div>
         <p id="saveMsg" class="note" role="status"></p>
         <div class="row"><a id="nextBtn" class="btn green tab" href="settings.html" hidden>다음: 분석 설정</a><a id="skipLink" class="note" href="settings.html" hidden>경기장을 맞추지 않고 넘어가기 (복기만 가능)</a></div>

@@ -167,6 +167,14 @@ body:not(.no-pos) .only-no-pos{display:none}
 .cal-check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);min-height:32px}
 .part-list li.bad{color:#8A1F1F;font-weight:700}
 .part-list li.sel{background:#FFF3E8}
+.todo-text.cal-ok::before{content:"✓ ";color:var(--green);font-weight:700}
+.todo-text.cal-warn{color:#8A1F1F;font-weight:700}
+.todo-text.cal-warn::before{content:"! "}
+.bad-list{margin:0;padding-left:22px;font-size:15px;line-height:1.7}
+.bad-list:empty{display:none}
+.bad-list .link-btn{color:#8A1F1F}
+.cal-all summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.cal-all .note{margin:6px 0}
 /* 시연 흐름(12/5) */
 [hidden]{display:none !important}
 .flow{display:flex;flex-wrap:wrap;gap:4px}
