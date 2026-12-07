@@ -86,11 +86,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .advice{background:#FFF3E8;border:1px solid #F0C9A6;border-radius:12px;padding:18px 22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .advice-label{font-size:13px;font-weight:700;color:#7A3608}
 .advice p{margin:4px 0 0;font-size:19px;font-weight:500;color:#3A1C05}
-.tiles{display:flex;flex-wrap:wrap;gap:16px}
-.tile{flex:1 1 220px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:8px}
-.tile>span{font-size:14px;color:var(--muted)}
-.tile b{font-size:34px}
-.tile small{font-size:13px;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile>span{font-size:13px;color:var(--muted)}
+.tile b{font-size:clamp(20px,2.1vw,28px);white-space:nowrap}
+.tile small{font-size:12px;color:var(--muted);min-height:1.3em}
+@media (max-width:640px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .heat-wrap{position:relative}
 #heat{display:block;width:100%;height:auto;border-radius:8px;background:#EAF1EC}
 .heat-tip{position:absolute;transform:translateX(-50%);padding:5px 10px;border-radius:6px;background:var(--ink);color:#fff;font-size:13px;white-space:nowrap;pointer-events:none}

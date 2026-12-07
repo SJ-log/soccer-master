@@ -219,7 +219,7 @@ window.TLStart = function () {
   function goScene(f) { setView('review'); seekFrame(f); const p = video.play(); if (p && p.catch) p.catch(() => {}); window.scrollTo({ top: 0 }); }
   function tile(title, value, extra) {      // 다른 기록과의 비교(평균, 막대)는 넣지 않는다(11/25 결정)
     const t = el('div', 'tile'); t.appendChild(el('span', null, title)); t.appendChild(el('b', null, value));
-    if (extra) t.appendChild(el('small', null, extra));
+    t.appendChild(el('small', null, extra || ''));      // 빈 줄이라도 넣어 다섯 칸의 높이와 글자 줄을 맞춘다
     return t;
   }
   function renderReport() {
@@ -231,10 +231,10 @@ window.TLStart = function () {
     currentAdvice = C.advice(sel, fps); $('repAdvice').textContent = currentAdvice.text; $('adviceBtn').hidden = currentAdvice.frame == null;
     const tiles = $('repTiles'); tiles.textContent = '';
     tiles.appendChild(tile('이동 거리', Math.round(sel.distance_m) + ' m', C.fmtTime(sel.observed_sec) + ' 관측'));
-    tiles.appendChild(tile('평균 속도', sel.avg_speed.toFixed(2) + ' m/s'));
+    tiles.appendChild(tile('평균 속도', sel.avg_speed.toFixed(2) + ' m/s', '시속 ' + (sel.avg_speed * 3.6).toFixed(1) + 'km'));
     tiles.appendChild(tile('최고 속도', sel.top_speed.toFixed(2) + ' m/s', '시속 ' + (sel.top_speed * 3.6).toFixed(1) + 'km'));
-    tiles.appendChild(tile('고속 달리기 (' + P.hsr + ' m/s 이상)', sel.hsr_count + '회 · ' + Math.round(sel.hsr_distance_m) + ' m'));
-    tiles.appendChild(tile('스프린트 (' + P.sprint.toFixed(1) + ' m/s 이상)', sel.sprint_count + '회'));
+    tiles.appendChild(tile('고속 달리기', sel.hsr_count + '회 · ' + Math.round(sel.hsr_distance_m) + ' m', P.hsr + ' m/s 이상'));
+    tiles.appendChild(tile('스프린트', sel.sprint_count + '회', P.sprint.toFixed(1) + ' m/s 이상'));
     drawHeat();
     // 빠르게 달린 장면
     const runs = $('runs'); runs.textContent = '';
