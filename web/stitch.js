@@ -48,7 +48,13 @@
     const range = S.range(parts), cand = candidates(), cb = $('cands'); cb.textContent = '';
     $('confirm').hidden = !pending;
     $('seamBox').hidden = !seam || !!pending;
-    if (seam) $('seamText').textContent = '이음매를 ' + time(seam.frame) + '(멈춘 곳보다 ' + (Math.abs(seam.moved) / fps).toFixed(1) + '초 ' + (seam.moved < 0 ? '앞' : '뒤') + ')으로 맞췄어요. 두 기록을 이은 경로가 가장 매끄러운 순간이에요.';
+    if (seam) {
+      $('seamText').textContent = seam.moved ? '이음매를 ' + time(seam.frame) + '(멈춘 곳보다 ' + (Math.abs(seam.moved) / fps).toFixed(1) + '초 ' + (seam.moved < 0 ? '앞' : '뒤') + ')으로 맞췄어요.' : '';
+      $('seamBtn').hidden = !seam.moved;
+      // 갈아탄 기록이 먼저 끝나서 그 뒤를 전에 이어 둔 기록으로 되돌린 경우
+      $('tailText').textContent = seam.restored != null ? label(seam.track) + '은 끝까지 가지 않아서, ' + time(seam.restored) + '부터는 전에 이어 둔 기록으로 돌아가게 했어요. 그 지점에서 주황색 박스가 나를 따라가는지 확인해 주세요.' : '';
+      $('tailBtn').hidden = seam.restored == null;
+    }
     if (pending) {
       $('confirmText').textContent = pending.dir === 0 ? (parts.length ? time(pending.frame) + '부터 ' + label(pending.track) + '(노란 박스)이 나인가요?' : label(pending.track) + '(노란 박스)이 나인가요?')
         : pending.dir > 0 ? '끊긴 뒤에 나타난 ' + label(pending.track) + '(노란 박스)이 나인가요?' : '내 기록 앞의 ' + label(pending.track) + '(노란 박스)이 나인가요?';
@@ -125,7 +131,7 @@
     const [, end] = S.range(parts), t0 = byId[p.track].f0;
     // 내 기록이 끝난 뒤에 새로 생긴 기록이면 그 기록의 처음부터 쓴다. 옆에 있던 기록으로 갈아타는 것이면 이음매를 가장 매끄러운 프레임으로 옮긴다
     const h = S.handover(parts, byId, p.frame > end && t0 > end ? t0 : p.frame, p.track, fps);
-    apply(h.parts, h.moved ? h : null);
+    apply(h.parts, h.moved || h.restored != null ? Object.assign({ track: p.track }, h) : null);
   }
   overlay.addEventListener('click', (e) => { const r = overlay.getBoundingClientRect(); pick(C.pickBox(tracks, frame, (e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H, 45)); });
   zoom.addEventListener('click', (e) => {
@@ -136,7 +142,9 @@
   $('noBtn').addEventListener('click', () => { if (pending && pending.dir !== 0) rejected.add(pending.track); pending = null; refresh(); });
   $('cutBtn').addEventListener('click', () => { pause(); apply(S.cut(parts, frame)); });
   $('undoBtn').addEventListener('click', () => { if (history.length) { parts = history.pop(); pending = null; rejected = new Set(); dirty = true; seam = null; refresh(); } });
-  $('seamBtn').addEventListener('click', () => { if (!seam) return; seek(seam.frame - fps); const pr = video.play(); if (pr && pr.catch) pr.catch(() => {}); });
+  const replay = (f) => { seek(f - fps); const pr = video.play(); if (pr && pr.catch) pr.catch(() => {}); };
+  $('seamBtn').addEventListener('click', () => { if (seam) replay(seam.frame); });
+  $('tailBtn').addEventListener('click', () => { if (seam && seam.restored != null) replay(seam.restored); });
   $('resetBtn').addEventListener('click', () => apply([]));
   function jump(dir) {
     if (!crossings.length) return; pause();

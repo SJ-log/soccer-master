@@ -94,8 +94,33 @@
       }
       return best && jump(best.g) <= stitch.SNAP_MAX && (jump(f) == null || best.c < rough(f) - 1e-9) ? best.g : f;
     },
-    // f쯤부터는 이 기록이 나다: 이음매를 맞춘 뒤 잇는다. 반환 {parts, frame(실제 이음매), moved(옮긴 프레임 수)}
+    // 중간에서 다른 기록으로 갈아탔는데 그 기록이 전에 이어 둔 것보다 먼저 끝나면, 그 뒤는 전에 이어 둔 조각을 되살린다.
+    // 추적기가 두 선수의 번호를 맞바꿨다가 한쪽 기록이 끝나는 경우(나 = #3 → #8 → #3)에, 갈아탄 뒤가 통째로 비지 않게 한다(12/8).
+    // 끝나는 자리에서 두 박스가 가까울 때만 되살린다(후보를 고를 때와 같은 한계). 멀면 다른 선수이니 비워 두고 사람이 잇게 한다.
+    // 되살린 조각으로 돌아가는 이음매도 갈아탈 때처럼 가장 매끄러운 프레임으로 맞춘다(기록이 끝나기 조금 전에 이미 번호가 되바뀌어 있기 쉽다).
+    // 반환 {parts, at: 되살린 조각이 시작하는 프레임 또는 null}
+    restoreTail(old, next, byId, fps) {
+      const none = { parts: next, at: null }; if (!next.length) return none;
+      const lp = next[next.length - 1], end = lp.to, tail = []; let from0 = null;
+      for (const p of old) if (p.to > end) { if (from0 == null) from0 = p.from; tail.push({ track: p.track, from: Math.max(p.from, end + 1), to: p.to }); }
+      if (!tail.length || tail[0].from - end > stitch.GAP) return none;
+      let b = null; for (let k = 0; k < 25 && !b; k++) b = boxAt(byId[lp.track], end - k);
+      let q = null, g = tail[0].from; for (; g <= Math.min(tail[0].to, tail[0].from + 25) && !q; g++) q = boxAt(byId[tail[0].track], g);
+      if (!b || !q) return none;
+      const dt = g - 1 - end, d = Math.hypot(foot(q)[0] - foot(b)[0], foot(q)[1] - foot(b)[1]) / b[3];
+      if (d > stitch.REACH[0] + stitch.REACH[1] * dt) return none;
+      if (tail[0].from === end + 1 && tail[0].track !== lp.track) {
+        const at = stitch.snap(byId, lp.track, tail[0].track, end + 1, fps || 25, Math.max(lp.from + 1, from0), end + 1);
+        if (at !== end + 1) { tail[0].from = at; return { parts: next.slice(0, -1).concat([{ track: lp.track, from: lp.from, to: at - 1 }], tail), at }; }
+      }
+      return { parts: next.concat(tail), at: tail[0].from };
+    },
+    // f쯤부터는 이 기록이 나다: 이음매를 맞춘 뒤 잇는다. 반환 {parts, frame(실제 이음매), moved(옮긴 프레임 수), restored(뒤를 되살렸으면 그 프레임)}
     handover(parts, byId, f, track, fps) {
+      const h = stitch.switchAt(parts, byId, f, track, fps), r = stitch.restoreTail(parts, h.parts, byId, fps);
+      return { parts: r.parts, frame: h.frame, moved: h.moved, restored: r.at };
+    },
+    switchAt(parts, byId, f, track, fps) {
       let prev = null; for (const p of parts) if (p.from < f) prev = p;
       const plain = () => ({ parts: stitch.continueFrom(parts, byId, f, track), frame: f, moved: 0 });
       if (!prev || prev.track === track || !byId[track]) return plain();

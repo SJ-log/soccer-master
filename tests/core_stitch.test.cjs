@@ -50,4 +50,14 @@ assert.strictEqual(S.handover(whole, sw, 180, 9, 25).frame, 180);
 assert.deepStrictEqual(S.handover(S.cut(whole, 80), sw, 105, 9, 25).parts, [{ track: 8, from: 0, to: 79 }, { track: 9, from: 105, to: 199 }]);
 // 끊긴 뒤 새로 나타난 기록을 잇는 것은 그대로다
 assert.deepStrictEqual(S.handover([{ track: 1, from: 0, to: 99 }], byId, 110, 2, 25).parts, [{ track: 1, from: 0, to: 99 }, { track: 2, from: 110, to: 209 }]);
+// 뒤에 이어 둔 기록 되살리기: 나 = 8번(0~99) → 9번(100~199) → 다시 8번. 9번은 199에서 끝나고 그때 8번이 바로 옆에 있다
+const back = { 8: { id: 8, f0: 0, n: 400, box: [] }, 9: sw[9] };
+for (let i = 0; i < 400; i++) { const me = i < 100 || i >= 200, x = me ? 100 + i * 2 : 290; back[8].box.push(x, 400, 20, 60); }
+const all = [{ track: 8, from: 0, to: 399 }], hb = S.handover(all, back, 104, 9, 25);
+assert.deepStrictEqual(hb.parts, [{ track: 8, from: 0, to: 99 }, { track: 9, from: 100, to: 199 }, { track: 8, from: 200, to: 399 }]); assert.strictEqual(hb.restored, 200);
+// 끝나는 자리에서 멀리 있으면 되살리지 않는다(8번이 그때 다른 곳에 있는 다른 선수)
+const far = { 8: { id: 8, f0: 0, n: 400, box: back[8].box.map((v, i) => (i % 4 === 0 && i / 4 >= 200 ? v + 900 : v)) }, 9: sw[9] }, hf = S.handover(all, far, 104, 9, 25);
+assert.deepStrictEqual(hf.parts, [{ track: 8, from: 0, to: 99 }, { track: 9, from: 100, to: 199 }]); assert.strictEqual(hf.restored, null);
+// 끝까지 가는 기록으로 갈아타면 되살릴 것이 없다
+assert.strictEqual(S.handover(whole, sw, 104, 9, 25).restored, null);
 console.log('core_stitch: 통과');

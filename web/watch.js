@@ -23,7 +23,7 @@ window.TLStart = function () {
     if (!video.getAttribute('src')) video.src = src.clip.video;
     // 영상 틀을 이 영상의 가로세로 비율로 맞춘다(박스는 틀 전체에 그려서, 비율이 다르면 영상과 어긋난다). 16:9처럼 높은 영상은 화면 높이의 70%까지만
     const wrap = $('videoWrap'); wrap.style.aspectRatio = src.clip.width + ' / ' + src.clip.height; wrap.style.maxWidth = 'calc(70vh * ' + (src.clip.width / src.clip.height).toFixed(4) + ')'; wrap.style.margin = '0 auto';
-    $('sourceNote').textContent = src.clip.label + ' · ' + src.note; videoId = src.clip.id;
+    videoId = src.clip.id;
     document.body.classList.toggle('no-pos', !src.has_positions);
     buildChips(); buildLegend();
     const def = players[0];
@@ -251,9 +251,6 @@ window.TLStart = function () {
     }
     let pts = []; const flush = () => { if (pts.length > 1) sc.appendChild(svg('polyline', { points: pts.join(' '), fill: 'none', stroke: '#17211C', 'stroke-width': 2.5, 'stroke-linejoin': 'round' })); pts = []; };
     v.forEach((s, i) => { if (s == null) flush(); else pts.push(X(i).toFixed(1) + ',' + Y(s).toFixed(1)); }); flush();
-    const foot = $('repFoot'); foot.textContent = '';
-    if (sel.jumps.length) foot.appendChild(el('span', null, '위치가 순간 이동한 지점 ' + sel.jumps.length + '곳(다른 선수로 기록이 넘어간 것으로 추정)의 앞뒤는 거리와 속도 계산에서 뺐어요'));
-    for (const t of ['속도는 위치를 ' + P.smooth_sec + '초 평균한 뒤 계산', '기록이 ' + (P.max_gap / fps) + '초 넘게 끊긴 구간은 거리에 넣지 않음']) foot.appendChild(el('span', null, t));
   }
   // 활동 구역 히트맵: 머문 위치를 1m 칸에 쌓고(프레임 수 = 시간) 둥글게 퍼뜨려 그린다. 색은 한 가지, 오래 머문 곳일수록 진하다
   const HEAT = [[255, 236, 214], [255, 200, 146], [255, 154, 77], [222, 111, 30], [180, 82, 15], [122, 31, 10]], HEAT_SIGMA = 2.5, HEAT_NEAR = 5;
