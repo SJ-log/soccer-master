@@ -55,6 +55,9 @@ pip install starlette uvicorn python-multipart numpy scipy opencv-python-headles
 TL_PUBLIC=1 TL_DEMO_DIR=./demo uvicorn server.main:app --host 0.0.0.0 --port 8000
 ```
 
+Runpod에서는 `deploy/start.sh`가 설치와 실행을 한 번에 한다(폴더 `/workspace/sm/app`·`demo`·`data`). `deploy/flow_test.py`는 띄운 서버에서 준비된 영상을 처음부터 결과까지 돌려 본다.
+서버 크기: CPU 0.5개·메모리 512MB(GPU 없이 시작한 Pod)에서 128057은 15초에 끝났지만 스마트폰 영상은 메모리가 모자라 Pod이 멈췄다(12/9). vCPU 2개·메모리 4GB 이상을 쓴다.
+
 - 처음 화면에 "준비된 영상으로 해 보기"가 생긴다. 받은 파일을 직접 올려도 되며, 이름을 바꿔도 파일 크기로 알아본다. 종류와 경기장 크기는 `info.json`의 값으로 정해진다.
 - 영상 목록은 방문자(쿠키)마다 따로 보인다. 주소를 아는 사람은 남의 영상도 열 수 있다(로그인 없음).
 - 영상은 복사하지 않고 같은 파일을 가리킨다(`demo/`와 `data/`가 같은 디스크면 자리를 더 쓰지 않는다). 방문자마다 결과 파일(`data.json`, 수 MB~수십 MB)은 따로 쌓이며, 오래된 것을 지우는 기능은 없다.
