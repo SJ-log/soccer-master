@@ -56,6 +56,7 @@ TL_PUBLIC=1 TL_DEMO_DIR=./demo uvicorn server.main:app --host 0.0.0.0 --port 800
 ```
 
 Runpod에서는 `deploy/start.sh`가 설치와 실행을 한 번에 한다(폴더 `/workspace/sm/app`·`demo`·`data`). `deploy/flow_test.py`는 띄운 서버에서 준비된 영상을 처음부터 결과까지 돌려 본다.
+여러 사람이 함께 쓸 때: 서버 프로세스 4개(`WORKERS`), 미리 돌린 결과를 쓰는 분석은 프로세스마다 8개까지 함께(`TL_DEMO_PARALLEL`). `deploy/load_test.py`(N명이 동시에 시작부터 결과까지)와 `deploy/stream_test.py`(N명이 동시에 영상 받기)로 잰다. 수치는 `docs/결정과_남은일.md`의 "배포".
 서버 크기: CPU 0.5개·메모리 512MB(GPU 없이 시작한 Pod)에서 128057은 15초에 끝났지만 스마트폰 영상은 메모리가 모자라 Pod이 멈췄다(12/9). vCPU 2개·메모리 4GB 이상을 쓴다.
 
 - 처음 화면에 "준비된 영상으로 해 보기"가 생긴다. 받은 파일을 직접 올려도 되며, 이름을 바꿔도 파일 크기로 알아본다. 종류와 경기장 크기는 `info.json`의 값으로 정해진다.
