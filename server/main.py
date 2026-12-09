@@ -2,7 +2,7 @@
 
 실행: uvicorn server.main:app --host 0.0.0.0 --port 8000
 """
-import os
+import os, re, uuid
 from pathlib import Path
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse, FileResponse
@@ -16,6 +16,11 @@ WEB = Path(__file__).resolve().parent.parent / 'web'
 KINDS = ('panorama', 'phone')
 EXTS = ('.mp4', '.mov', '.m4v')
 MAX_MB = float(os.environ.get('TL_MAX_MB', 2048))
+# 여러 사람이 쓰는 서버(배포용). 켜면: 미리 돌린 영상만 받는다(GPU 없음), 올리지 않고 서버에 있는 영상으로 시작할 수 있다,
+# 영상 목록은 방문자(쿠키)마다 따로 보인다. TL_DEMO_DIR과 함께 쓴다.
+PUBLIC = os.environ.get('TL_PUBLIC') == '1'
+COOKIE = 'sm_visitor'
+ONLY_SAMPLES = '이 사이트에서는 준비된 영상만 분석할 수 있어요. 처음 화면의 "준비된 영상"에서 골라 주세요.'
 
 
 class FreshStatic(StaticFiles):
@@ -37,8 +42,43 @@ def _summary(video_id: str) -> dict:
                 my_players=len((store.read(video_id, 'players.json') or {}).get('players', [])))
 
 
+def _visitor(request) -> str | None:
+    """방문자 번호(쿠키). 여러 사람이 쓰는 서버에서만 쓴다. 없으면 새로 만들어 응답에 실어 보낸다(_keep)."""
+    if not PUBLIC:
+        return None
+    v = request.cookies.get(COOKIE) or ''
+    return v if re.fullmatch(r'[a-f0-9]{16}', v) else uuid.uuid4().hex[:16]
+
+
+def _keep(response, visitor):
+    if visitor:
+        response.set_cookie(COOKIE, visitor, max_age=30 * 86400, httponly=True, samesite='lax')
+    return response
+
+
 async def list_videos(request):
-    return JSONResponse(dict(videos=store.list_videos(), limits=dict(max_sec=run.MAX_SEC, max_mb=MAX_MB)))
+    who = _visitor(request)
+    out = dict(videos=store.list_videos(who), limits=dict(max_sec=run.MAX_SEC, max_mb=MAX_MB), public=PUBLIC)
+    if PUBLIC:
+        out['samples'] = run.samples()
+    return _keep(JSONResponse(out), who)
+
+
+async def start_sample(request):
+    """서버에 있는 준비된 영상으로 시작한다(올리지 않는다). body: {"name": 폴더 이름}"""
+    try:
+        name = str((await request.json()).get('name') or '')
+    except (ValueError, AttributeError):
+        return err('요청 형식이 올바르지 않습니다')
+    s = next((x for x in run.samples() if x['name'] == name and x['has_video']), None)
+    if s is None:
+        return err('준비된 영상을 찾을 수 없습니다', 404)
+    who = _visitor(request); src = Path(run.DEMO_DIR) / (name + '.mp4'); video_id, d = store.new_video()
+    store.link(src, d / 'source.mp4')
+    store.write(video_id, 'meta.json', dict(id=video_id, name=s['label'], kind=s['kind'], source='source.mp4', filename=name + '.mp4', sample=name,
+                                           size_mb=round(s['size'] / 1e6, 1), pitch=dict(s['pitch']), owner=who))
+    run.start(video_id)
+    return _keep(JSONResponse(_summary(video_id), status_code=201), who)
 
 
 async def upload(request):
@@ -67,10 +107,20 @@ async def upload(request):
                 return err(f'파일이 {MAX_MB:.0f}MB보다 큽니다', 413)
             out.write(chunk)
     name = (form.get('name') or Path(file.filename).stem)[:80]
-    store.write(video_id, 'meta.json', dict(id=video_id, name=name, kind=kind, source=f'source{ext}', filename=Path(file.filename).name[:120],
-                                           size_mb=round(size / 1e6, 1), pitch=dict(length=length, width=width)))
+    meta = dict(id=video_id, name=name, kind=kind, source=f'source{ext}', filename=Path(file.filename).name[:120],
+                size_mb=round(size / 1e6, 1), pitch=dict(length=length, width=width))
+    who = _visitor(request)
+    if PUBLIC:
+        s = run.sample_of(file.filename, size)
+        if s is None:           # 검출·추적을 돌릴 수 없는 서버다
+            (d / f'source{ext}').unlink(); d.rmdir()
+            return err(ONLY_SAMPLES)
+        meta.update(sample=s['name'], kind=s['kind'], pitch=dict(s['pitch']), owner=who)      # 종류와 경기장 크기는 준비된 값으로
+        if s['has_video'] and s['size'] == size:      # 서버에 같은 파일이 있으면 올린 것은 지우고 그것을 가리킨다
+            (d / f'source{ext}').unlink(); meta['source'] = 'source.mp4'; store.link(Path(run.DEMO_DIR) / (s['name'] + '.mp4'), d / 'source.mp4')
+    store.write(video_id, 'meta.json', meta)
     run.start(video_id)
-    return JSONResponse(_summary(video_id), status_code=201)
+    return _keep(JSONResponse(_summary(video_id), status_code=201), who)
 
 
 async def get_video(request):
@@ -286,6 +336,7 @@ async def set_name(request):
 app = Starlette(routes=[
     Route('/api/videos', list_videos, methods=['GET']),
     Route('/api/videos', upload, methods=['POST']),
+    Route('/api/samples', start_sample, methods=['POST']),
     Route('/api/videos/{id}', get_video, methods=['GET']),
     Route('/api/videos/{id}/data', get_data, methods=['GET']),
     Route('/api/videos/{id}/calibration', get_calibration, methods=['GET']),

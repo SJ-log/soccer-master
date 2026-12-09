@@ -5,7 +5,8 @@
 | 방법 | 주소 | 하는 일 |
 |---|---|---|
 | POST | `/api/videos` | 영상 올리기(multipart). `file`, `kind`(`panorama`\|`phone`), `name`, `pitch_length`, `pitch_width`. 올리면 영상 검사·재생용 변환만 하고 `ready`가 된다 |
-| GET | `/api/videos` | 올린 영상 목록과 처리 상태 |
+| GET | `/api/videos` | 올린 영상 목록과 처리 상태. 배포용(`TL_PUBLIC=1`)이면 그 방문자의 영상만 주고, `public: true`와 `samples[]`(준비된 영상: `name`, `label`, `note`, `kind`, `pitch`, `size`, `has_video`)를 함께 준다 |
+| POST | `/api/samples` | 서버에 있는 준비된 영상으로 시작(올리지 않음) `{"name": "128057"}`. 응답은 영상 올리기와 같다 |
 | GET | `/api/videos/{id}` | 영상 하나의 정보와 처리 상태 |
 | GET | `/api/videos/{id}/data` | 화면용 결과 |
 | GET | `/api/videos/{id}/calibration` | 경기장 맞추기 화면용 정보(찍을 수 있는 점·선, 경기장 그림, 저장된 결과) |

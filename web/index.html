@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>soccermaster — 영상 고르기</title>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
-<link rel="stylesheet" href="style.css?v=1209b">
-<script defer src="home.js?v=1209b"></script>
+<link rel="stylesheet" href="style.css?v=1209c">
+<script defer src="home.js?v=1209c"></script>
 </head>
 <body>
 <div class="page">
@@ -15,10 +15,17 @@
     <span class="brand-sub">같은 선수, 하나의 기록</span>
   </header>
 
-  <section class="card" aria-label="영상 고르기">
-    <div class="card-head"><h2>영상 고르기</h2><span id="uploadHint">고정된 카메라로 찍은 영상 · mp4, mov · 10분 이내</span></div>
+  <!-- 여러 사람이 쓰는 서버(TL_PUBLIC)에서만 보인다: 서버에 있는 영상으로 올리지 않고 시작 -->
+  <section class="card" id="sampleCard" aria-label="준비된 영상" hidden>
+    <div class="card-head"><h2>준비된 영상으로 해 보기</h2><span>올리지 않고 바로 시작해요</span></div>
+    <div id="sampleList" class="list"></div>
+    <p id="sampleMsg" class="note" role="status"></p>
+  </section>
+
+  <section class="card" id="uploadCard" aria-label="영상 고르기">
+    <div class="card-head"><h2 id="uploadTitle">영상 고르기</h2><span id="uploadHint">고정된 카메라로 찍은 영상 · mp4, mov · 10분 이내</span></div>
     <form id="uploadForm" class="form" style="flex-direction:column;align-items:stretch">
-      <fieldset class="kind-grid" style="border:0;padding:0;margin:0">
+      <fieldset class="kind-grid" id="kindGrid" style="border:0;padding:0;margin:0">
         <legend class="note" style="margin-bottom:8px">종류에 따라 검출 모델과 경기장 맞추는 방식이 달라집니다.</legend>
         <label class="kind"><input type="radio" name="kind" value="panorama" checked>
           <strong>파노라마 영상</strong><span>경기장 전체가 한 화면에 담긴 영상(여러 카메라를 이어 붙인 것).</span><em>추가 학습 YOLO11m · 화면 휨 보정</em></label>
@@ -27,8 +34,8 @@
       </fieldset>
       <div class="form">
         <label class="field" style="flex:1 1 300px">영상 파일<input type="file" id="file" name="file" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime" required></label>
-        <label class="field">경기장 길이 (m)<input type="number" id="pitchLength" name="pitch_length" value="105" min="20" max="130" step="0.5"></label>
-        <label class="field">경기장 폭 (m)<input type="number" id="pitchWidth" name="pitch_width" value="68" min="15" max="100" step="0.5"></label>
+        <label class="field" id="lengthField">경기장 길이 (m)<input type="number" id="pitchLength" name="pitch_length" value="105" min="20" max="130" step="0.5"></label>
+        <label class="field" id="widthField">경기장 폭 (m)<input type="number" id="pitchWidth" name="pitch_width" value="68" min="15" max="100" step="0.5"></label>
         <button type="submit" id="uploadBtn" class="btn green">올리고 경기장 맞추기</button>
       </div>
     </form>

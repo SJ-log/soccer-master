@@ -12,7 +12,7 @@ data/videos/<id>/
   players.json      사용자가 이은 기록 묶음
   data.json         화면에 보내는 결과
 """
-import json, os, re, time, uuid
+import json, os, re, shutil, time, uuid
 from pathlib import Path
 
 DATA = Path(os.environ.get('TL_DATA', Path(__file__).resolve().parent.parent / 'data'))
@@ -32,6 +32,18 @@ def new_video() -> tuple[str, Path]:
     return video_id, d
 
 
+def link(src: Path, dst: Path) -> None:
+    """같은 파일을 한 번 더 가리킨다(1.4GB 영상을 복사하면 수십 초가 걸리고 자리도 두 배로 든다).
+    디스크가 달라 안 되면 바로가기(symlink), 그것도 안 되면 복사."""
+    try:
+        os.link(src, dst)
+    except OSError:
+        try:
+            os.symlink(Path(src).resolve(), dst)
+        except OSError:
+            shutil.copyfile(src, dst)
+
+
 def read(video_id: str, name: str, default=None):
     p = video_dir(video_id) / name
     if not p.exists():
@@ -46,11 +58,14 @@ def write(video_id: str, name: str, obj) -> None:
     tmp.replace(p)      # 읽는 쪽이 반쯤 쓰인 파일을 보지 않게 한다
 
 
-def list_videos() -> list[dict]:
+def list_videos(owner: str | None = None) -> list[dict]:
+    """owner를 주면 그 방문자가 올린 영상만(여러 사람이 쓰는 서버)"""
     root = DATA / 'videos'
     out = []
     if root.exists():
         for d in sorted(root.iterdir(), reverse=True):
             if d.is_dir() and ID_RE.match(d.name) and (d / 'meta.json').exists():
-                out.append(dict(read(d.name, 'meta.json'), job=read(d.name, 'job.json', {})))
+                meta = read(d.name, 'meta.json')
+                if owner is None or meta.get('owner') == owner:
+                    out.append(dict(meta, job=read(d.name, 'job.json', {})))
     return out

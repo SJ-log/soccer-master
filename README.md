@@ -31,6 +31,7 @@ uvicorn server.main:app --host 0.0.0.0 --port 8000
 | `TL_MAX_SEC` | 영상 길이 제한(초) | 600 |
 | `TL_MAX_MB` | 파일 크기 제한(MB) | 2048 |
 | `TL_DEMO_DIR` | **시연용.** 올린 파일 이름(확장자 뺀 것)과 같은 하위 폴더에 `tracks.txt`(와 `stab.npz`, `teams.json`)가 있으면 검출·추적·보정·팀 나누기 대신 그 결과를 쓴다(`teams.json`이 없으면 팀 나누기만 그 자리에서 돈다) | 없음 |
+| `TL_PUBLIC` | **배포용.** `1`이면 여러 사람이 쓰는 서버로 돈다(아래 "배포") | 없음 |
 | `TL_STAB_WORKERS` | 화면 흔들림 보정을 나눠 돌릴 프로세스 수 | 코어 수와 8 중 작은 값 |
 | `TL_DEV_TRACKS` | **개발용.** 검출·추적을 건너뛰고 이 추적 결과 파일을 쓴다 | 없음 |
 
@@ -42,6 +43,22 @@ uvicorn server.main:app --host 0.0.0.0 --port 8000
 # 올리는 파일의 이름(확장자 뺀 것)이 폴더 이름과 같아야 한다. demo/는 저장소에 넣지 않는다.
 TL_DEMO_DIR=./demo uvicorn server.main:app --port 8000
 ```
+
+### 배포 (여러 사람이 직접 돌려 보는 서버, GPU 없음)
+
+12/9 사용자 결정: 배포한 웹은 미리 돌린 결과를 쓴다. 나눠 준 두 영상만 분석되고 다른 영상은 받지 않는다.
+
+```bash
+# demo/ 폴더는 시연용과 같다. 영상 파일(demo/128057.mp4 등)도 서버에 두면 방문자가 올리지 않고 바로 시작할 수 있다.
+# demo/<이름>/info.json(없어도 됨): {"label": "스마트폰 영상", "note": "10분", "kind": "phone", "pitch": {"length": 66, "width": 40}}
+pip install starlette uvicorn python-multipart numpy scipy opencv-python-headless     # ultralytics는 필요 없다. ffmpeg(ffprobe)는 있어야 한다
+TL_PUBLIC=1 TL_DEMO_DIR=./demo uvicorn server.main:app --host 0.0.0.0 --port 8000
+```
+
+- 처음 화면에 "준비된 영상으로 해 보기"가 생긴다. 받은 파일을 직접 올려도 되며, 이름을 바꿔도 파일 크기로 알아본다. 종류와 경기장 크기는 `info.json`의 값으로 정해진다.
+- 영상 목록은 방문자(쿠키)마다 따로 보인다. 주소를 아는 사람은 남의 영상도 열 수 있다(로그인 없음).
+- 영상은 복사하지 않고 같은 파일을 가리킨다(`demo/`와 `data/`가 같은 디스크면 자리를 더 쓰지 않는다). 방문자마다 결과 파일(`data.json`, 수 MB~수십 MB)은 따로 쌓이며, 오래된 것을 지우는 기능은 없다.
+
 
 GPU가 없는 PC에서 화면만 확인할 때:
 

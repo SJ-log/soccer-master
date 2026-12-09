@@ -7,7 +7,7 @@
 시연용(TL_DEMO_DIR): 올린 파일 이름(확장자 뺀 것)과 같은 폴더가 있으면 그 안의 tracks.txt(와 stab.npz, teams.json)를 쓰고 검출·추적·보정(·팀 나누기)을 건너뛴다.
 최종발표 시연은 이 방식으로 한다(12/5 사용자 결정. 맥에는 GPU가 없다. 실제 처리는 녹화로 보여 준다).
 """
-import os, shutil, threading, time, traceback
+import json, os, shutil, threading, time, traceback
 from pathlib import Path
 import numpy as np
 from .. import store
@@ -58,11 +58,36 @@ def has_tracks(video_id: str) -> bool:
     return (store.video_dir(video_id) / 'tracks.txt').exists()
 
 
+def samples() -> list[dict]:
+    """미리 돌린 결과가 있는 영상의 목록. 시연용 폴더의 하위 폴더 가운데 tracks.txt가 있는 것.
+    폴더 옆에 같은 이름의 mp4가 있으면 올리지 않고도 그 영상으로 시작할 수 있다(has_video).
+    폴더 안의 info.json(없어도 됨): {label, note, kind, pitch: {length, width, marks}, size(영상 파일 크기, 바이트)}"""
+    out = []
+    for p in sorted(Path(DEMO_DIR).iterdir()) if DEMO_DIR and Path(DEMO_DIR).is_dir() else []:
+        if not (p.is_dir() and (p / 'tracks.txt').exists()):
+            continue
+        try:
+            info = json.loads((p / 'info.json').read_text(encoding='utf-8')) if (p / 'info.json').exists() else {}
+        except ValueError:
+            info = {}
+        video = p.parent / (p.name + '.mp4'); has = video.exists()
+        out.append(dict(name=p.name, label=info.get('label') or p.name, note=info.get('note') or '', kind=info.get('kind') or 'panorama',
+                        pitch=info.get('pitch') or dict(length=105, width=68), size=video.stat().st_size if has else info.get('size'), has_video=has))
+    return out
+
+
+def sample_of(filename: str, size: int | None = None) -> dict | None:
+    """올린 파일이 미리 돌린 영상인가: 이름(확장자 뺀 것)이 같거나, 파일 크기(바이트)가 똑같으면 그 영상으로 본다.
+    크기도 보는 이유: 받은 파일의 이름을 바꿔 올려도 알아보게 하려고."""
+    stem = Path(filename or '').stem; all_ = samples()
+    return next((s for s in all_ if s['name'] == stem), None) or next((s for s in all_ if size and s['size'] == size), None)
+
+
 def demo_dir(meta: dict) -> Path | None:
     """시연용으로 미리 돌린 결과 폴더(없으면 None)"""
     if not DEMO_DIR:
         return None
-    p = Path(DEMO_DIR) / Path(meta.get('filename') or meta['name']).stem
+    p = Path(DEMO_DIR) / (meta.get('sample') or Path(meta.get('filename') or meta['name']).stem)
     return p if (p / 'tracks.txt').exists() else None
 
 
@@ -78,10 +103,7 @@ def prepare(video_id: str) -> None:
         _step(video_id, 'prepare'); play = d / 'video.mp4'
         if PR.browser_playable(info):
             if src.resolve() != play.resolve():
-                try:
-                    os.link(src, play)              # 같은 파일을 한 번 더 가리킨다(1.4GB 영상을 복사하면 수십 초가 걸린다)
-                except OSError:
-                    shutil.copyfile(src, play)
+                store.link(src, play)
         else:
             PR.transcode(src, play); info = dict(PR.probe(play), source_codec=info['codec'])
         meta['video'] = info; store.write(video_id, 'meta.json', meta)

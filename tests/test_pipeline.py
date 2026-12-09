@@ -326,3 +326,23 @@ def test_a_record_that_stays_outside_the_pitch_has_no_team():
     teams = dict(teams=[dict(name='A 팀', color='#ffffff'), dict(name='B 팀', color='#000000')], track={'1': 0, '2': 0, '3': 1, '4': 1})
     d = package.build('abc12345', META, t, calib, None, None, None, teams)
     assert {p['id']: p['team'] for p in d['players']} == {1: 0, 2: 0, 3: 1, 4: -1}
+
+
+# ---------- 배포용: 준비된 영상 ----------
+def test_samples_are_found_by_name_or_by_file_size(tmp_path, monkeypatch):
+    from server.pipeline import run
+    (tmp_path / 'clipA').mkdir(); (tmp_path / 'clipA' / 'tracks.txt').write_text('0,1,0,0,10,10\n')
+    (tmp_path / 'clipA' / 'info.json').write_text('{"label": "스마트폰 영상", "kind": "phone", "pitch": {"length": 66, "width": 40}}', encoding='utf-8')
+    (tmp_path / 'clipA.mp4').write_bytes(b'x' * 1234)
+    (tmp_path / 'clipB').mkdir(); (tmp_path / 'clipB' / 'tracks.txt').write_text('0,1,0,0,10,10\n')      # 영상 파일은 서버에 없음
+    (tmp_path / 'notes').mkdir()                                                                           # tracks.txt가 없으면 준비된 영상이 아니다
+    monkeypatch.setattr(run, 'DEMO_DIR', str(tmp_path))
+    a, b = run.samples()
+    assert (a['name'], a['label'], a['kind'], a['pitch'], a['size'], a['has_video']) == ('clipA', '스마트폰 영상', 'phone', dict(length=66, width=40), 1234, True)
+    assert (b['name'], b['label'], b['kind'], b['has_video'], b['size']) == ('clipB', 'clipB', 'panorama', False, None)
+    assert run.sample_of('clipB.mov')['name'] == 'clipB'
+    assert run.sample_of('받은영상.mp4', 1234)['name'] == 'clipA'          # 이름을 바꿔 올려도 크기로 알아본다
+    assert run.sample_of('다른영상.mp4', 999) is None and run.sample_of('다른영상.mp4') is None
+    assert run.demo_dir(dict(name='x', filename='받은영상.mp4', sample='clipA')) == tmp_path / 'clipA'
+    monkeypatch.setattr(run, 'DEMO_DIR', None)
+    assert run.samples() == [] and run.sample_of('clipA.mp4', 1234) is None
