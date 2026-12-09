@@ -158,13 +158,27 @@
   const evPos = (e) => { const r = view.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * view.width, (e.clientY - r.top) / r.height * view.height]; };
   function zoomAt(x, y, k) { const before = toVideo(x, y); scale = Math.min(8, Math.max(fit, scale * k)); cx = before[0] - (x - view.width / 2) / scale; cy = before[1] - (y - view.height / 2) / scale; draw(); }
   view.addEventListener('wheel', (e) => { e.preventDefault(); const p = evPos(e); zoomAt(p[0], p[1], e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
-  let drag = null;
-  view.addEventListener('pointerdown', (e) => { drag = { start: evPos(e), cx, cy, moved: false }; view.setPointerCapture(e.pointerId); });
-  view.addEventListener('pointermove', (e) => { if (!drag) return; const p = evPos(e), dx = p[0] - drag.start[0], dy = p[1] - drag.start[1]; if (Math.hypot(dx, dy) > 5) drag.moved = true; if (drag.moved) { cx = drag.cx - dx / scale; cy = drag.cy - dy / scale; draw(); } });
+  let drag = null, pinch = null; const fingers = new Map();      // 휴대폰: 한 손가락으로 끌고, 두 손가락으로 확대·축소
+  const TOUCH = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  if (TOUCH) { $('viewHelp').textContent = '두 손가락: 확대·축소 · 끌기: 이동 · 누르기: 점 찍기'; $('viewNote').textContent = '선이 잘 보이는 장면을 고르고, 두 손가락으로 크게 확대해서 선이 만나는 곳의 한가운데를 눌러 주세요.'; }
+  const gap = () => { const [a, b] = [...fingers.values()]; return [Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  view.addEventListener('pointerdown', (e) => {
+    fingers.set(e.pointerId, evPos(e)); try { view.setPointerCapture(e.pointerId); } catch (err) { /* 이미 떼어진 손가락 */ }
+    if (fingers.size === 1) drag = { start: evPos(e), cx, cy, moved: false };
+    else if (fingers.size === 2) { pinch = { d: gap()[0], scale }; drag = null; }
+  });
+  view.addEventListener('pointermove', (e) => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, evPos(e));
+    if (pinch && fingers.size >= 2) { const [d, mx, my] = gap(); zoomAt(mx, my, pinch.scale * d / pinch.d / scale); return; }
+    if (!drag) return; const p = evPos(e), dx = p[0] - drag.start[0], dy = p[1] - drag.start[1]; if (Math.hypot(dx, dy) > (e.pointerType === 'touch' ? 10 * view.width / view.getBoundingClientRect().width : 5)) drag.moved = true; if (drag.moved) { cx = drag.cx - dx / scale; cy = drag.cy - dy / scale; draw(); }
+  });
+  view.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); drag = null; if (fingers.size < 2) pinch = null; });
   view.addEventListener('pointerup', (e) => {
+    fingers.delete(e.pointerId);
+    if (pinch) { if (fingers.size < 2) pinch = null; drag = null; return; }      // 확대하던 손가락을 뗀 것은 점 찍기가 아니다
     const d = drag; drag = null; if (!d || d.moved) return;
-    const p = evPos(e), v = toVideo(p[0], p[1]);
-    const near = points.find(q => { const s = toView(q.img); return Math.hypot(s[0] - p[0], s[1] - p[1]) < 12; });
+    const p = evPos(e), v = toVideo(p[0], p[1]), reach = Math.max(12, (e.pointerType === 'touch' ? 20 : 0) * view.width / view.getBoundingClientRect().width);
+    const near = points.find(q => { const s = toView(q.img); return Math.hypot(s[0] - p[0], s[1] - p[1]) < reach; });
     if (near && !target) { selected = near.key; return refresh(); }                    // 찍은 점 고르기
     if (!target) { $('target').textContent = '먼저 경기장 그림에서 어느 점인지 골라 주세요.'; return; }
     if (v[0] < 0 || v[1] < 0 || v[0] > W || v[1] > H) return;
@@ -201,6 +215,8 @@
   });
   const startFrame = info.saved ? info.saved.frame || 0 : 0;
   video.addEventListener('loadeddata', () => { video.currentTime = t0 + (startFrame + 0.5) / fps; $('time').value = Math.round(1000 * startFrame / Math.max(1, info.video.frames)); }); video.addEventListener('seeked', draw);
+  // 휴대폰(특히 아이폰)은 재생하기 전에는 영상 장면을 받아 두지 않아 화면이 빈다: 잠깐 기다려도 장면이 없으면 소리 없이 틀었다가 바로 멈춘다
+  video.addEventListener('loadedmetadata', () => setTimeout(() => { if (video.readyState >= 2 || !video.paused) return; const p = video.play(); if (p && p.then) p.then(() => video.pause()).catch(() => {}); }, 800));
   video.addEventListener('error', () => fail('영상 파일을 열지 못했어요.'));
   video.src = info.video.url;
   window.TLCal = { state: () => ({ points, target, selected, result, scale, cx, cy, model: model(), dirty }), setTarget, toView, zoomAt };

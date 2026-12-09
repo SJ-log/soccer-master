@@ -14,6 +14,7 @@
       if (n === cur) e.setAttribute('aria-current', 'step');
       nav.appendChild(e);
     });
+    const now = nav.querySelector('.now'); if (now && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = now.offsetLeft - nav.offsetLeft - (nav.clientWidth - now.offsetWidth) / 2;      // 휴대폰: 한 줄로 넘기되 지금 단계가 가운데 오게
   }
   window.TLFlow = { set(step, reach) { const nav = document.querySelector('nav.flow'); if (!nav) return; nav.dataset.step = step; if (reach) nav.dataset.reach = reach; render(nav); } };
   document.querySelectorAll('nav.flow').forEach(render);

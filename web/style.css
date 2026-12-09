@@ -27,7 +27,8 @@ select{padding:0 10px;border:1px solid #C9CEC9;background:#fff;color:var(--ink)}
 .btn.orange{background:var(--orange);color:#fff}
 .chips{display:flex;align-items:flex-start;gap:12px}
 #chipGroups{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
-.chip-row{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:thin}
+.chip-row{display:flex;align-items:center;gap:6px;min-width:0}
+.chip-list{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:thin}
 .chip-row>span{flex:none;font-size:13px;font-weight:700;color:var(--muted);margin-right:4px}
 .chip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border:1px solid #C9CEC9;border-radius:17px;background:#fff;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
 .chip small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -214,7 +215,7 @@ a.flow-step:hover{background:#F1F8F3}
 .badge.ready{background:#E3ECF8;color:#1F4E9E}
 /* 팀(유니폼 색으로 나눔): 선수 목록 앞의 팀 고르기와, 이름 앞의 색 점 */
 .team-dot{flex:none;display:inline-block;width:10px;height:10px;border-radius:5px;border:1px solid rgba(23,33,28,.55)}
-.team-pick{flex:none;position:sticky;left:0;z-index:1;display:inline-flex;margin-right:6px;border:1px solid #C9CEC9;border-radius:8px;background:#fff;overflow:hidden;box-shadow:6px 0 6px -4px rgba(23,33,28,.18)}
+.team-pick{flex:none;display:inline-flex;margin-right:6px;border:1px solid #C9CEC9;border-radius:8px;background:#fff;overflow:hidden;box-shadow:6px 0 6px -4px rgba(23,33,28,.18)}
 .team-pick button{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 10px;border:0;border-left:1px solid #E3E6E3;background:#fff;color:var(--ink);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .team-pick button:first-child{border-left:0}
 .team-pick button small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -227,3 +228,48 @@ a.flow-step:hover{background:#F1F8F3}
 .team-pick button.of-sel small{color:#7A3608}
 .team-pick button.of-sel[aria-pressed="true"]{background:var(--ink);color:#fff}
 .team-pick button.of-sel[aria-pressed="true"] small{color:#D5DAD6}
+
+/* ---- 휴대폰(좁은 화면) 12/9 ---- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.field{min-width:0;max-width:100%}
+.field input[type=file]{width:100%;min-width:0}
+@media (max-width:640px){
+  .page{padding:10px 12px 32px;gap:10px}
+  .card{padding:12px}
+  .topbar{gap:6px 10px}
+  .brand img{width:26px;height:26px}
+  .brand strong{font-size:18px}
+  .topbar .flow{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .flow::-webkit-scrollbar{display:none}
+  .flow-step{flex:none;min-height:30px;padding:0 9px;font-size:12px}
+  .nav{flex:1 1 100%;gap:6px}
+  .tab{padding:0 14px}
+  .stitch-btn small{display:none}
+  /* 글자가 16px보다 작은 입력 칸은 아이폰이 누를 때 화면을 확대한다 */
+  .field input,.field select,select,.rename input,input[type=text],input[type=number]{font-size:16px}
+  .form{gap:12px}
+  .form .field{flex:1 1 130px}
+  .field input[type=number]{width:100%}
+  .item .links,.item .btn{flex:1 1 auto}
+  /* 복기: 팀 고르기 한 줄, 기록 목록 한 줄 */
+  .chips{flex-direction:column;align-items:stretch;gap:6px}
+  .chip-row{flex-direction:column;align-items:stretch;gap:4px}
+  .team-pick{align-self:flex-start;max-width:100%;margin-right:0;overflow-x:auto}
+  .chip,.team-pick button{min-height:36px}
+  .rename form{flex-wrap:wrap}
+  .rename input{flex:1 1 120px;width:auto;min-width:0}
+  .controls{gap:8px}
+  .timeline-box{flex:1 1 100%}
+  .summary{gap:12px 16px}
+  .stat{flex:1 1 40%}
+  .stat b{font-size:22px}
+  .summary .btn{flex:1 1 100%}
+  .card-head h2,.sub-h,.marks-head{font-size:16px}
+  .summary-list{grid-template-columns:1fr;gap:0}
+  .summary-list dt{font-size:13px}
+  .summary-list dd{margin:0 0 8px}
+  .row .btn,.row a.btn{flex:1 1 auto;justify-content:center;text-align:center}
+  .marks .field{flex:1 1 40%}
+  .marks-btns{margin-left:0;flex:1 1 100%}
+  .marks-btns .btn{flex:1 1 auto}
+}

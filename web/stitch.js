@@ -165,6 +165,8 @@
       dirty = false; $('saveMsg').textContent = '저장했어요. 복기 화면의 첫 번째 선수로 나옵니다.';
     } catch (e) { $('saveMsg').textContent = '저장하지 못했어요: ' + e.message; $('saveBtn').disabled = false; }
   });
+  // 휴대폰(특히 아이폰)은 재생하기 전에는 영상 장면을 받아 두지 않아 화면이 빈다: 잠깐 기다려도 장면이 없으면 소리 없이 틀었다가 바로 멈춘다
+  video.addEventListener('loadedmetadata', () => setTimeout(() => { if (video.readyState >= 2 || !video.paused) return; const p = video.play(); if (p && p.then) p.then(() => video.pause()).catch(() => {}); }, 800));
   video.addEventListener('loadeddata', draw); video.addEventListener('seeked', draw); video.addEventListener('pause', draw); video.addEventListener('play', draw);
   video.addEventListener('error', () => fail('영상 파일을 열지 못했어요.'));
   window.TLStitch = { state: () => ({ parts, pending, frame, crossings, cands: candidates() }), seek, pick, accept };

@@ -50,15 +50,15 @@ window.TLStart = function () {
     const groups = src.has_identity ? [0, 1].map(t => [TEAM[t].name, players.filter(p => p.team === t).sort((a, b) => a.role - b.role || a.jersey - b.jersey)])
       : [['기록', teams && teamFilter != null ? players.filter(p => p.team === teamFilter) : players]];
     for (const [name, list] of groups) {
-      const row = el('div', 'chip-row');
+      const row = el('div', 'chip-row'), strip = el('div', 'chip-list');      // 팀 고르기는 제자리에 두고 기록 목록만 옆으로 넘긴다
       if (teams) row.appendChild(teamPicker()); else row.appendChild(el('span', null, name));
       for (const p of list) {
         const b = el('button', 'chip', src.has_identity ? label(p) : p.name); b.type = 'button'; b.dataset.id = p.id;
         if (teams && p.team >= 0) { const i = el('i', 'team-dot'); i.style.background = look(p).fill; i.title = teamName(p.team); b.prepend(i); }      // 팀 없음은 점을 붙이지 않는다
         if (!src.has_identity) { if (nicked(p)) { b.classList.add('nick'); b.title = tagOf(p); b.appendChild(el('small', null, tagOf(p).replace('기록 ', ''))); } b.appendChild(el('small', null, C.fmtTime(p.observed_sec))); }
-        b.addEventListener('click', () => select(p.id)); row.appendChild(b);
+        b.addEventListener('click', () => select(p.id)); strip.appendChild(b);
       }
-      box.appendChild(row);
+      row.appendChild(strip); box.appendChild(row);
     }
   }
   // 팀 고르기: 전체 / 팀 1 / 팀 2 / 팀 없음. 한 줄을 그대로 쓰면서 자기 팀만 추려 볼 수 있게 한다
@@ -125,6 +125,8 @@ window.TLStart = function () {
   function refresh() { frame = C.frameAt(video.currentTime, fps, frames, t0); draw(); }
   video.addEventListener('seeked', refresh); video.addEventListener('timeupdate', refresh); video.addEventListener('loadeddata', refresh);
   video.addEventListener('play', () => { $('playBtn').textContent = '정지'; });
+  // 휴대폰(특히 아이폰)은 재생하기 전에는 영상 장면을 받아 두지 않아 화면이 빈다: 잠깐 기다려도 장면이 없으면 소리 없이 틀었다가 바로 멈춘다
+  video.addEventListener('loadedmetadata', () => setTimeout(() => { if (video.readyState >= 2 || !video.paused) return; const p = video.play(); if (p && p.then) p.then(() => video.pause()).catch(() => {}); }, 800));
   video.addEventListener('pause', () => { $('playBtn').textContent = '재생'; });
   video.addEventListener('error', () => { $('loadError').hidden = false; $('loadError').textContent = '영상 파일을 열지 못했어요. 처리가 끝났는지 확인해 주세요.'; });
   $('playBtn').addEventListener('click', () => { if (video.paused) video.play(); else video.pause(); });
@@ -328,12 +330,13 @@ window.TLStart = function () {
     pitchLines(ctx, 'rgba(23,33,28,.5)', Object.assign({}, MAP, { k, ox: (cv.width - MAP.L * k) / 2, oy: (cv.height - MAP.Wd * k) / 2 }));
     $('heatNote').textContent = heat.n ? '위치를 아는 ' + C.fmtTime(heat.n / fps) + ' 기준' : '위치 기록이 없어요';
   }
-  $('heat').addEventListener('mousemove', (e) => {
+  const heatTip = (e) => {
     if (!heat || !heat.n) return; const cv = $('heat'), r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * MAP.L, y = (e.clientY - r.top) / r.height * MAP.Wd;
     let s = 0; for (let cy = Math.max(0, Math.floor(y - HEAT_NEAR)); cy <= Math.min(heat.W - 1, Math.floor(y + HEAT_NEAR)); cy++) for (let cx = Math.max(0, Math.floor(x - HEAT_NEAR)); cx <= Math.min(heat.L - 1, Math.floor(x + HEAT_NEAR)); cx++) if (Math.hypot(cx + 0.5 - x, cy + 0.5 - y) <= HEAT_NEAR) s += heat.raw[cy * heat.L + cx];
     const tip = $('heatTip'); tip.hidden = false; tip.textContent = '이 근처(반경 ' + HEAT_NEAR + 'm)에 머문 시간 ' + C.fmtTime(s / fps) + ' · ' + Math.round(s / heat.n * 100) + '%';
-    tip.style.left = C.clamp(e.clientX - r.left, 110, r.width - 110) + 'px'; tip.style.top = Math.max(0, e.clientY - r.top - 40) + 'px';
-  });
+    tip.style.left = C.clamp(e.clientX - r.left, Math.min(110, r.width / 2), Math.max(r.width - 110, r.width / 2)) + 'px'; tip.style.top = Math.max(0, e.clientY - r.top - 40) + 'px';
+  };
+  $('heat').addEventListener('mousemove', heatTip); $('heat').addEventListener('click', heatTip);      // 휴대폰에서는 눌러서 본다
   $('heat').addEventListener('mouseleave', () => { $('heatTip').hidden = true; });
   $('adviceBtn').addEventListener('click', () => { if (currentAdvice && currentAdvice.frame != null) goScene(currentAdvice.frame); });
 

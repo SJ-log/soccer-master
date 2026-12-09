@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FootballMaster — 경기장 맞추기</title>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
-<link rel="stylesheet" href="style.css?v=1209g">
-<script defer src="flow.js?v=1209g"></script>
-<script defer src="calibrate.js?v=1209g"></script>
+<link rel="stylesheet" href="style.css?v=1209h">
+<script defer src="flow.js?v=1209h"></script>
+<script defer src="calibrate.js?v=1209h"></script>
 </head>
 <body>
 <div class="page">
@@ -22,7 +22,7 @@
   <div class="stitch-grid">
     <div class="stitch-main">
     <section class="card" aria-label="영상">
-      <div class="card-head"><h2>영상에서 찍기</h2><span>휠: 확대·축소 · 끌기: 이동 · 누르기: 점 찍기</span></div>
+      <div class="card-head"><h2>영상에서 찍기</h2><span id="viewHelp">휠: 확대·축소 · 끌기: 이동 · 누르기: 점 찍기</span></div>
       <div class="follow-wrap"><canvas id="view" width="1280" height="620" aria-label="영상. 눌러서 점을 찍습니다"></canvas></div>
       <div class="controls">
         <button type="button" id="zoomIn" class="btn" aria-label="확대">＋</button>
@@ -31,7 +31,7 @@
         <label class="cal-time">장면 <input type="range" id="time" min="0" max="1000" value="0" aria-label="장면 고르기"></label>
         <label class="cal-check"><input type="checkbox" id="showLines" checked> 맞춘 선 보기</label>
       </div>
-      <p class="note">선이 잘 보이는 장면을 고르고, 크게 확대해서 선이 만나는 곳의 한가운데를 찍어 주세요. 찍은 점을 누른 뒤 화살표 키로 1픽셀씩 옮길 수 있어요.</p>
+      <p id="viewNote" class="note">선이 잘 보이는 장면을 고르고, 크게 확대해서 선이 만나는 곳의 한가운데를 찍어 주세요. 찍은 점을 누른 뒤 화살표 키로 1픽셀씩 옮길 수 있어요.</p>
     </section>
     <details id="marksBox" class="card" aria-label="경기장 라인 크기">
       <summary class="marks-head">경기장 라인 크기 (m) <span id="marksNote" class="note"></span></summary>
