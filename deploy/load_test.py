@@ -6,7 +6,7 @@ res = [None] * N
 def visitor(i):
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     def call(path, body=None):
-        r = urllib.request.Request(B + path, json.dumps(body).encode() if body is not None else None, {'Content-Type': 'application/json'})
+        r = urllib.request.Request(B + path, json.dumps(body).encode() if body is not None else None, {'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0'})     # 공개 주소는 기본 이름표(Python-urllib)를 403으로 막는다
         return json.load(op.open(r, timeout=95))
     def wait(vid, target):
         while True:
