@@ -19,6 +19,8 @@ MAX_SEC = float(os.environ.get('TL_MAX_SEC', 600))        # 영상 길이 제한
 DEV_TRACKS = os.environ.get('TL_DEV_TRACKS')
 DEMO_DIR = os.environ.get('TL_DEMO_DIR')
 _gpu = threading.Lock()                                    # 한 번에 한 영상만 처리
+# 미리 돌린 결과를 쓰는 분석은 가벼워서 여러 개를 함께 돌린다(여러 사람이 쓰는 배포 서버에서 줄을 서지 않게)
+_light = threading.BoundedSemaphore(int(os.environ.get('TL_DEMO_PARALLEL', 8)))
 
 
 def _job(video_id, **kw):
@@ -126,9 +128,10 @@ def analyze(video_id: str, settings: dict) -> None:
     fps, n = info['fps'], info['frames']
     f0 = max(0, int(round(settings.get('start_sec', 0) * fps))); f1 = min(n, int(round(settings.get('end_sec', n / fps) * fps)))
     _job(video_id, state='queued', phase='analyze', step=None, progress=0, error=None, analyze_started=time.time(), finished=None)
-    with _gpu:
+    demo = demo_dir(meta); ready_made = demo is not None and (not settings.get('stabilize') or (demo / 'stab.npz').exists())
+    with (_light if ready_made else _gpu):
         try:
-            demo = demo_dir(meta); calib = calibration(video_id)
+            calib = calibration(video_id)
             if settings.get('stabilize'):
                 if not calib:
                     raise ValueError('화면 흔들림 보정은 경기장을 맞춘 뒤에 쓸 수 있습니다')

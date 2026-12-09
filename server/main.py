@@ -5,6 +5,7 @@
 import os, re, uuid
 from pathlib import Path
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool as aside     # 오래 걸리는 계산은 옆 스레드에서(그동안 다른 사람의 요청과 영상 전송이 멈추지 않게)
 from starlette.responses import JSONResponse, FileResponse
 from starlette.routing import Route, Mount
 from starlette.staticfiles import StaticFiles
@@ -58,7 +59,7 @@ def _keep(response, visitor):
 
 async def list_videos(request):
     who = _visitor(request)
-    out = dict(videos=store.list_videos(who), limits=dict(max_sec=run.MAX_SEC, max_mb=MAX_MB), public=PUBLIC)
+    out = dict(videos=await aside(store.list_videos, who), limits=dict(max_sec=run.MAX_SEC, max_mb=MAX_MB), public=PUBLIC)
     if PUBLIC:
         out['samples'] = run.samples()
     return _keep(JSONResponse(out), who)
@@ -137,10 +138,10 @@ async def get_data(request):
         return err('영상을 찾을 수 없습니다', 404)
     if not p.exists():
         return err('아직 처리 결과가 없습니다', 404)
-    run.calibration(request.path_params['id'])       # 예전 방식으로 맞춘 영상이면 여기서 다시 맞춰 결과를 새로 만든다
+    await aside(run.calibration, request.path_params['id'])       # 예전 방식으로 맞춘 영상이면 여기서 다시 맞춰 결과를 새로 만든다
     t = p.with_name('teams.json')
     if t.exists() and t.stat().st_mtime > p.stat().st_mtime:     # 팀 나누기 결과가 나중에 들어온 영상(12/9 전에 분석한 것)
-        run.rebuild(request.path_params['id'])
+        await aside(run.rebuild, request.path_params['id'])
     return FileResponse(p, media_type='application/json')
 
 
@@ -180,7 +181,7 @@ async def get_calibration(request):
         meta = None
     if meta is None or 'video' not in meta:
         return err('영상을 찾을 수 없습니다', 404)
-    calib = run.calibration(video_id)
+    calib = await aside(run.calibration, video_id)
     return JSONResponse(dict(
         name=meta['name'], kind=meta['kind'], default_model='lens' if meta['kind'] == 'panorama' else 'plane', min_points=positions.MIN_POINTS,
         video=dict(meta['video'], url=f'/media/{video_id}/video.mp4'), job=store.read(video_id, 'job.json', {}), **_pitch_info(meta),
@@ -209,7 +210,7 @@ async def set_pitch(request):
             if cal.exists():
                 cal.unlink()
                 if run.has_tracks(video_id):
-                    run.rebuild(video_id)
+                    await aside(run.rebuild, video_id)
     except KeyError:
         return err('영상을 찾을 수 없습니다', 404)
     except (ValueError, TypeError, AttributeError) as e:
@@ -255,14 +256,14 @@ async def set_calibration(request):
         if meta is None:
             raise KeyError(video_id)
         model = body.get('model') or ('lens' if meta['kind'] == 'panorama' else 'plane')       # 파노라마는 렌즈 휨까지 맞춘다
-        calib = positions.fit(body.get('points') or [], model, (meta['video']['width'], meta['video']['height']))
+        calib = await aside(positions.fit, body.get('points') or [], model, (meta['video']['width'], meta['video']['height']))
         calib['frame'] = max(0, min(int(body.get('frame') or 0), meta['video']['frames'] - 1))     # 점을 찍은 장면(흔들림 보정의 기준)
         out = dict(model=calib['model'], residual_m=calib['residual_m'], point_errors_m=calib['point_errors_m'], points=calib['points'], line_points=calib['line_points'],
                    overlay=_overlay(calib, meta), saved=False)
         if body.get('save', True):
             calib['points_raw'] = body['points']; store.write(video_id, 'calibration.json', calib); out.update(saved=True)
             if run.has_tracks(video_id):
-                out.update(has_positions=run.rebuild(video_id)['has_positions'])
+                out.update(has_positions=(await aside(run.rebuild, video_id))['has_positions'])
     except KeyError:
         return err('영상을 찾을 수 없습니다', 404)
     except (ValueError, TypeError, np.linalg.LinAlgError) as e:
@@ -289,7 +290,7 @@ async def set_players(request):
         for p in players:
             if not isinstance(p.get('parts'), list) or not all(isinstance(x.get('track'), int) for x in p['parts']):
                 return err('각 선수에는 parts(기록 번호와 구간)가 필요합니다')
-        store.write(video_id, 'players.json', dict(players=players)); data = run.rebuild(video_id)
+        store.write(video_id, 'players.json', dict(players=players)); data = await aside(run.rebuild, video_id)
     except KeyError:
         return err('영상을 찾을 수 없습니다', 404)
     except (ValueError, TypeError, AttributeError) as e:

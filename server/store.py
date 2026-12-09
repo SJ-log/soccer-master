@@ -12,7 +12,7 @@ data/videos/<id>/
   players.json      사용자가 이은 기록 묶음
   data.json         화면에 보내는 결과
 """
-import json, os, re, shutil, time, uuid
+import json, os, re, shutil, threading, time, uuid
 from pathlib import Path
 
 DATA = Path(os.environ.get('TL_DATA', Path(__file__).resolve().parent.parent / 'data'))
@@ -53,7 +53,7 @@ def read(video_id: str, name: str, default=None):
 
 def write(video_id: str, name: str, obj) -> None:
     p = video_dir(video_id) / name
-    tmp = p.with_suffix(p.suffix + '.tmp')
+    tmp = p.with_suffix(f'{p.suffix}.{os.getpid()}.{threading.get_ident()}.tmp')     # 여러 요청이 같은 파일을 함께 써도 섞이지 않게
     tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding='utf-8')
     tmp.replace(p)      # 읽는 쪽이 반쯤 쓰인 파일을 보지 않게 한다
 
