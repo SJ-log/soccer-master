@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>soccermaster — 경기장 맞추기</title>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
-<link rel="stylesheet" href="style.css?v=1209d">
-<script defer src="flow.js?v=1209d"></script>
-<script defer src="calibrate.js?v=1209d"></script>
+<link rel="stylesheet" href="style.css?v=1209e">
+<script defer src="flow.js?v=1209e"></script>
+<script defer src="calibrate.js?v=1209e"></script>
 </head>
 <body>
 <div class="page">
@@ -20,6 +20,7 @@
   <p id="loadError" class="load-error" role="alert" hidden></p>
 
   <div class="stitch-grid">
+    <div class="stitch-main">
     <section class="card" aria-label="영상">
       <div class="card-head"><h2>영상에서 찍기</h2><span>휠: 확대·축소 · 끌기: 이동 · 누르기: 점 찍기</span></div>
       <div class="follow-wrap"><canvas id="view" width="1280" height="620" aria-label="영상. 눌러서 점을 찍습니다"></canvas></div>
@@ -32,22 +33,21 @@
       </div>
       <p class="note">선이 잘 보이는 장면을 고르고, 크게 확대해서 선이 만나는 곳의 한가운데를 찍어 주세요. 찍은 점을 누른 뒤 화살표 키로 1픽셀씩 옮길 수 있어요.</p>
     </section>
+    <details id="marksBox" class="card" aria-label="경기장 라인 크기">
+      <summary class="marks-head">경기장 라인 크기 (m) <span id="marksNote" class="note"></span></summary>
+      <div class="marks">
+        <label class="field">센터서클 반지름<input type="number" id="mk_circle" step="0.01" min="1" max="15"></label>
+        <label class="field">페널티 박스 앞뒤<input type="number" id="mk_pen_depth" step="0.01" min="2" max="25"></label>
+        <label class="field">페널티 박스 좌우<input type="number" id="mk_pen_width" step="0.01" min="5" max="60"></label>
+        <label class="field">골 에어리어 앞뒤<input type="number" id="mk_goal_depth" step="0.01" min="1" max="10"></label>
+        <label class="field">골 에어리어 좌우<input type="number" id="mk_goal_width" step="0.01" min="2" max="30"></label>
+        <button type="button" id="marksApply" class="btn">적용</button><button type="button" id="marksStd" class="btn">11인제 규격으로</button>
+      </div>
+      <p id="marksMsg" class="note" role="status"></p>
+    </details>
+    </div>
 
     <aside class="stitch-side">
-      <details id="marksBox" class="card" aria-label="경기장 표시 크기">
-        <summary style="cursor:pointer;font-weight:700;font-size:17px">경기장 표시 크기</summary>
-        <p id="marksNote" class="note"></p>
-        <div class="marks">
-          <label class="field">센터서클 반지름 (m)<input type="number" id="mk_circle" step="0.01" min="1" max="15"></label>
-          <span></span>
-          <label class="field">벌칙 구역 깊이 (m)<input type="number" id="mk_pen_depth" step="0.01" min="2" max="25"></label>
-          <label class="field">벌칙 구역 폭 (m)<input type="number" id="mk_pen_width" step="0.01" min="5" max="60"></label>
-          <label class="field">골 구역 깊이 (m)<input type="number" id="mk_goal_depth" step="0.01" min="1" max="10"></label>
-          <label class="field">골 구역 폭 (m)<input type="number" id="mk_goal_width" step="0.01" min="2" max="30"></label>
-        </div>
-        <div class="row"><button type="button" id="marksApply" class="btn">적용</button><button type="button" id="marksStd" class="btn">11인제 규격으로</button></div>
-        <p id="marksMsg" class="note" role="status"></p>
-      </details>
       <section class="card" aria-label="경기장 그림">
         <div class="card-head"><h2>① 경기장에서 고르기</h2><span>위쪽이 영상에서 먼 쪽</span></div>
         <svg id="pitch" class="cal-pitch" role="img" aria-label="경기장 그림. 점이나 선을 눌러 고릅니다"></svg>

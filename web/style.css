@@ -146,7 +146,7 @@ body:not(.no-pos) .only-no-pos{display:none}
 #zoom{cursor:pointer;display:block;width:100%;height:auto}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:900px){.stitch-grid{grid-template-columns:1fr}}
-.stitch-side .btn:not(.green):not(.dark),.stitch-grid .controls .btn:not(.green):not(.dark){background:#fff;border:1px solid #C9CEC9;color:var(--ink)}
+.stitch-side .btn:not(.green):not(.dark),.stitch-grid .controls .btn:not(.green):not(.dark),.marks .btn{background:#fff;border:1px solid #C9CEC9;color:var(--ink)}
 .cand-btn{font-weight:400}
 .link-btn{padding:0;border:0;background:none;color:var(--green);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
 .stitch-grid .timeline{flex:1 1 200px;min-width:120px}
@@ -195,8 +195,14 @@ a.flow-step:hover{background:#F1F8F3}
 .kind strong{font-size:17px}
 .kind span{font-size:14px;color:var(--muted)}
 .kind em{font-style:normal;font-size:13px;color:var(--green)}
-.marks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stitch-main{display:flex;flex-direction:column;gap:16px;min-width:0}
+.marks{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px}
+.marks .field{flex:1 1 104px;min-width:0}
 .marks .field input{width:100%}
+.marks .btn{flex:none}
+.marks-head{cursor:pointer;font-weight:700;font-size:17px}
+.marks-head .note{font-weight:400;margin-left:8px}
+#marksMsg:empty{display:none}
 .summary-list{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0;font-size:15px}
 .summary-list dt{color:var(--muted)}
 .summary-list dd{margin:0}

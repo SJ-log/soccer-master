@@ -57,17 +57,17 @@
   }
   drawPitch();
 
-  // ---- 경기장 표시 크기(작은 경기장) ----
+  // ---- 경기장 라인 크기(작은 경기장) ----
   const MARKS = ['circle', 'pen_depth', 'pen_width', 'goal_depth', 'goal_width'];
   const isStd = () => MARKS.every(k => +info.pitch.marks[k] === +info.standard_marks[k]);
-  function showMarks() { for (const k of MARKS) $('mk_' + k).value = info.pitch.marks[k]; $('marksNote').textContent = isStd() ? '지금은 11인제 규격이에요. 작은 경기장이면 실제 크기를 넣어 주세요.' : '이 경기장의 크기를 쓰고 있어요.'; }
+  function showMarks() { for (const k of MARKS) $('mk_' + k).value = info.pitch.marks[k]; $('marksNote').textContent = isStd() ? '11인제 규격이에요. 작은 경기장이면 실제 크기를 넣어 주세요.' : '이 경기장에 맞춘 크기예요.'; }
   async function applyMarks(marks) {
     $('marksMsg').textContent = '적용하는 중이에요.';
     try {
       const r = await fetch('/api/videos/' + encodeURIComponent(id) + '/pitch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ marks }) }), j = await r.json();
       if (!r.ok) throw new Error(j.error || r.status);
       Object.assign(info, j); lmById = Object.fromEntries(info.landmarks.map(l => [l.id, l])); lineById = Object.fromEntries(info.lines.map(l => [l.id, l]));
-      points = points.filter(p => p.kind === 'line' || lmById[p.ref]);      // 없어진 점(벌칙 호 끝 등)은 뺀다
+      points = points.filter(p => p.kind === 'line' || lmById[p.ref]);      // 없어진 점(페널티 아크 끝 등)은 뺀다
       drawPitch(); showMarks(); $('marksMsg').textContent = '적용했어요. 점의 위치가 바뀌었으니 다시 저장해 주세요.'; changed();
     } catch (e) { $('marksMsg').textContent = '적용하지 못했어요: ' + e.message; }
   }

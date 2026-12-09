@@ -222,7 +222,7 @@ def test_small_pitch_marks_move_the_landmarks():
     assert pitch.marks_of(None) == pitch.STANDARD and pitch.marks_of({'circle': ''}) == pitch.STANDARD
     with pytest.raises(ValueError):
         pitch.marks_of({'circle': 40})
-    assert len(pitch.shapes(66, 40, marks=dict(circle=2))) == 6 + 4      # 센터서클이 작아 벌칙 호가 없을 때도 그린다
+    assert len(pitch.shapes(66, 40, marks=dict(circle=2))) == 6 + 4      # 센터서클이 작아 페널티 아크가 없을 때도 그린다
 
 
 def test_stabilize_moves_points_into_the_calibrated_frame():
