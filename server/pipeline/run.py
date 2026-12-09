@@ -2,9 +2,9 @@
 
 12/5부터 두 번에 나눠 돈다(시연 흐름: 영상 고르기 -> 경기장 맞추기 -> 설정 -> 분석 -> 복기).
 1. prepare: 올리자마자. 영상 검사와 재생용 변환만 하고 state='ready'로 사용자를 기다린다(경기장 맞추기·설정).
-2. analyze: 사용자가 '분석 시작'을 누르면. 흔들림 보정 -> 선수 검출 -> 추적 -> 결과 정리.
+2. analyze: 사용자가 '분석 시작'을 누르면. 흔들림 보정 -> 선수 검출 -> 추적 -> 팀 나누기 -> 결과 정리.
 
-시연용(TL_DEMO_DIR): 올린 파일 이름(확장자 뺀 것)과 같은 폴더가 있으면 그 안의 tracks.txt(와 stab.npz)를 쓰고 검출·추적·보정을 건너뛴다.
+시연용(TL_DEMO_DIR): 올린 파일 이름(확장자 뺀 것)과 같은 폴더가 있으면 그 안의 tracks.txt(와 stab.npz, teams.json)를 쓰고 검출·추적·보정(·팀 나누기)을 건너뛴다.
 최종발표 시연은 이 방식으로 한다(12/5 사용자 결정. 맥에는 GPU가 없다. 실제 처리는 녹화로 보여 준다).
 """
 import os, shutil, threading, time, traceback
@@ -13,7 +13,7 @@ import numpy as np
 from .. import store
 from . import probe as PR, package, positions
 
-STEPS = [('probe', '영상 검사'), ('prepare', '재생용 준비'), ('stabilize', '화면 흔들림 보정'), ('detect', '선수 검출'), ('track', '추적'), ('package', '결과 정리')]
+STEPS = [('probe', '영상 검사'), ('prepare', '재생용 준비'), ('stabilize', '화면 흔들림 보정'), ('detect', '선수 검출'), ('track', '추적'), ('teams', '팀 나누기'), ('package', '결과 정리')]
 MAX_SEC = float(os.environ.get('TL_MAX_SEC', 600))        # 영상 길이 제한(초). 10분 이내만 받는다(11/21 사용자 결정)
 # 개발용: 검출·추적을 돌릴 수 없는 PC에서 화면을 확인할 때, 미리 만든 추적 결과 파일을 대신 쓴다. 실제 서비스에서는 쓰지 않는다.
 DEV_TRACKS = os.environ.get('TL_DEV_TRACKS')
@@ -51,7 +51,7 @@ def rebuild(video_id: str) -> dict:
     tracks = np.loadtxt(d / 'tracks.txt', delimiter=',').reshape(-1, 6)
     calib = calibration(video_id); groups = (store.read(video_id, 'players.json') or {}).get('players')
     stab = dict(np.load(d / 'stab.npz')) if (d / 'stab.npz').exists() and (store.read(video_id, 'settings.json') or {}).get('stabilize') else None
-    data = package.build(video_id, meta, tracks, calib, groups, stab, store.read(video_id, 'names.json')); store.write(video_id, 'data.json', data); return data
+    data = package.build(video_id, meta, tracks, calib, groups, stab, store.read(video_id, 'names.json'), store.read(video_id, 'teams.json')); store.write(video_id, 'data.json', data); return data
 
 
 def has_tracks(video_id: str) -> bool:
@@ -131,10 +131,24 @@ def analyze(video_id: str, settings: dict) -> None:
                 tracks = TR.track(det, info['width'], info['height'], n, lambda done, total: _step(video_id, 'track', done / max(total, 1)))
             tracks = tracks[(tracks[:, 0] >= f0) & (tracks[:, 0] < f1)]
             np.savetxt(d / 'tracks.txt', tracks, fmt='%d,%d,%.2f,%.2f,%.2f,%.2f')
+            _teams(video_id, play, tracks, fps, f0, f1, demo)
             _step(video_id, 'package'); data = rebuild(video_id)
             _job(video_id, state='done', step=None, step_label=None, progress=1, finished=time.time(), tracks=len(data['players']))
         except Exception as e:
             _job(video_id, state='error', error=str(e) or type(e).__name__, trace=traceback.format_exc()[-2000:], finished=time.time())
+
+
+def _teams(video_id, play, tracks, fps, f0, f1, demo=None) -> None:
+    """유니폼 색으로 팀을 나눠 teams.json에 남긴다. 실패해도 분석은 계속한다(팀 없이 보여 준다)."""
+    if demo and (demo / 'teams.json').exists():
+        _demo_wait(video_id, 'teams'); shutil.copyfile(demo / 'teams.json', store.video_dir(video_id) / 'teams.json'); return
+    try:
+        from . import teams as TM
+        _step(video_id, 'teams')
+        samples = TM.sample(play, tracks, fps, lambda done, total: _step(video_id, 'teams', done / max(total, 1)), f0, f1)
+        store.write(video_id, 'teams.json', TM.split(samples)); _job(video_id, teams_error=None)
+    except Exception as e:
+        store.write(video_id, 'teams.json', dict(teams=[], track={})); _job(video_id, teams_error=str(e) or type(e).__name__)
 
 
 def start(video_id: str) -> None:

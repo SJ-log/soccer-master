@@ -206,3 +206,13 @@ a.flow-step:hover{background:#F1F8F3}
 .step-list li.st-todo{color:var(--muted)}
 .progress.wide{width:100%;height:12px;border-radius:6px}
 .badge.ready{background:#E3ECF8;color:#1F4E9E}
+/* 팀(유니폼 색으로 나눔): 선수 목록 앞의 팀 고르기와, 이름 앞의 색 점 */
+.team-dot{flex:none;display:inline-block;width:10px;height:10px;border-radius:5px;border:1px solid rgba(23,33,28,.55)}
+.team-pick{flex:none;position:sticky;left:0;z-index:1;display:inline-flex;margin-right:6px;border:1px solid #C9CEC9;border-radius:8px;background:#fff;overflow:hidden;box-shadow:6px 0 6px -4px rgba(23,33,28,.18)}
+.team-pick button{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 10px;border:0;border-left:1px solid #E3E6E3;background:#fff;color:var(--ink);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.team-pick button:first-child{border-left:0}
+.team-pick button small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.team-pick button[aria-pressed="true"]{background:var(--ink);color:#fff;font-weight:700}
+.team-pick button[aria-pressed="true"] small{color:#D5DAD6}
+.team-pick button[aria-pressed="true"] .team-dot{border-color:rgba(255,255,255,.8)}
+.team-dot.none,.lg.dot.none{background:transparent;border:1.5px dashed #8E9691}

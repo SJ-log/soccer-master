@@ -8,6 +8,7 @@ from . import metrics as M, positions as P, stabilize as SB, pitch as PT
 NONE = 32767            # 위치가 없는 프레임 표시(cm 단위 정수 배열에서)
 MIN_TRACK = 13          # 0.5초보다 짧은 기록은 버린다
 GROUP_ID0 = 100000      # 사용자가 이은 묶음의 id는 이 수부터 시작
+OFF_PITCH = (1.5, 0.8)  # 경기장 밖으로 1.5m 넘게 나가 있는 시간이 80% 이상이면 팀에서 뺀다(벤치, 코치)
 
 
 def _player(pid, name, kind, rows, fps, frames, calib, pitch, stab=None):
@@ -26,7 +27,21 @@ def _player(pid, name, kind, rows, fps, frames, calib, pitch, stab=None):
         q = np.column_stack([np.round(Xs * 100), np.round(Ys * 100)]); q[~valid] = NONE
         q = np.clip(q, -NONE, NONE).astype(int)       # 화면 밖으로 멀리 튄 값이 형식을 깨지 않게 한다
         out.update(m, pos=q.ravel().tolist(), segments=[[f0 + s, f0 + e] for s, e in M.runs(seen | valid, 1)])
+        if valid.any():
+            off = (np.abs(Xs[valid]) > pitch[0] / 2 + OFF_PITCH[0]) | (np.abs(Ys[valid]) > pitch[1] / 2 + OFF_PITCH[0])
+            out['off_pitch'] = bool(off.mean() >= OFF_PITCH[1])
     return out
+
+
+def _team_of(track_team: dict, tracks: np.ndarray, parts: list) -> int:
+    """이은 묶음의 팀: 조각들의 팀 가운데 가장 오래 보인 쪽"""
+    score = {}
+    for part in parts:
+        t = track_team.get(str(part['track']), -1)
+        r = tracks[tracks[:, 1] == part['track'], 0]
+        score[t] = score.get(t, 0) + int(((r >= part.get('from', 0)) & (r <= part.get('to', 10 ** 9))).sum())
+    known = {t: n for t, n in score.items() if t >= 0}
+    return max(known, key=known.get) if known else -1
 
 
 def _group_rows(tracks, parts):
@@ -58,25 +73,31 @@ def tag_of(pid: int) -> str:
 
 
 def build(video_id: str, meta: dict, tracks: np.ndarray, calib: dict | None = None, groups: list | None = None, stab: dict | None = None,
-          names: dict | None = None) -> dict:
+          names: dict | None = None, teams: dict | None = None) -> dict:
     """stab: 흔들림 보정 결과(stabilize.register의 반환값). 경기장을 맞췄을 때만 쓴다.
-    names: 사용자가 기록에 붙인 닉네임 {기록 번호(문자열): 이름}. 없는 기록은 '기록 #번호'로 부른다."""
+    names: 사용자가 기록에 붙인 닉네임 {기록 번호(문자열): 이름}. 없는 기록은 '기록 #번호'로 부른다.
+    teams: 팀 나누기 결과(teams.split의 반환값). 두 팀을 찾았을 때만 선수에 team(0, 1, 없으면 -1)을 넣는다."""
     info = meta['video']; fps = info['fps']; pitch = (meta['pitch']['length'], meta['pitch']['width'])
     Gall = SB.per_frame(stab, info['frames']) if (stab is not None and calib) else None
+    team_list = (teams or {}).get('teams') or []; track_team = (teams or {}).get('track') or {} if len(team_list) == 2 else {}
     players = []
     for i, g in enumerate(groups or []):
         rows = _group_rows(tracks, g.get('parts', []))
         if len(rows):
             players.append(_player(GROUP_ID0 + i, g.get('name') or f'내 선수 {i + 1}', 'player', rows, fps, info['frames'], calib, pitch, Gall))
+            players[-1]['team'] = _team_of(track_team, tracks, g.get('parts', []))
     raw = []
     for tid in np.unique(tracks[:, 1]).astype(int):
         r = tracks[tracks[:, 1] == tid]
         if len(r) >= MIN_TRACK:
             r = r[np.argsort(r[:, 0])]
             raw.append(_player(tid, (names or {}).get(str(tid)) or tag_of(tid), 'track', r[:, [0, 2, 3, 4, 5]], fps, info['frames'], calib, pitch, Gall))
+            raw[-1]['team'] = int(track_team.get(str(tid), -1))
     raw.sort(key=lambda p: -p['observed_sec'])
     for p in players + raw:
         p['tag'] = tag_of(p['id'])
+        if p.pop('off_pitch', False) and p['kind'] == 'track':      # 사용자가 직접 이은 선수는 그대로 둔다
+            p['team'] = -1
     if calib:
         _titles(players if len(players) > 1 else raw)
     note = '시스템이 자동으로 만든 추적 결과입니다. 번호는 기록 번호이며 한 선수가 여러 기록으로 나뉠 수 있습니다.'
@@ -89,5 +110,6 @@ def build(video_id: str, meta: dict, tracks: np.ndarray, calib: dict | None = No
         pitch=dict(length=pitch[0], width=pitch[1], marks=PT.marks_of(meta['pitch'].get('marks'))), params={k: M.PARAMS[k] for k in ('hsr', 'sprint', 'smooth_sec', 'min_sec', 'merge_sec', 'max_gap', 'grid')},
         calibration=dict(model=calib.get('model', 'plane'), points=calib['points'], line_points=calib.get('line_points', 0), residual_m=calib['residual_m'],
                          stabilized=Gall is not None) if calib else None,
+        teams=[dict(name=t['name'], color=t['color']) for t in team_list] if track_team else [],
         players=players + raw,
     )

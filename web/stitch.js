@@ -63,7 +63,7 @@
       $('todo').textContent = '자기가 잘 보이는 장면에서 멈추고, 전체 영상이나 확대 화면에서 자기 박스를 눌러 주세요.';
     } else if (cand.list.length) {
       $('todo').textContent = cand.dir > 0 ? '내 기록이 ' + time(range[1]) + '에서 끊겼어요. 이어질 후보를 가까운 순서로 골랐어요.' : '내 기록이 ' + time(range[0]) + '에 시작해요. 그 앞에 이어질 후보가 있어요.';
-      cand.list.forEach((c, i) => { const b = el('button', 'btn cand-btn', '후보 ' + (i + 1) + ' · ' + (c.dt / fps).toFixed(1) + '초 ' + (cand.dir > 0 ? '뒤' : '앞')); b.type = 'button'; b.addEventListener('click', () => propose(c, cand.dir)); cb.appendChild(b); });
+      cand.list.forEach((c, i) => { const b = el('button', 'btn cand-btn', '후보 ' + (i + 1) + ' · ' + (c.dt / fps).toFixed(1) + '초 ' + (cand.dir > 0 ? '뒤' : '앞') + (c.otherTeam ? ' · 다른 팀' : '')); b.type = 'button'; b.addEventListener('click', () => propose(c, cand.dir)); cb.appendChild(b); });
     } else if (range[1] < frames - 2 || range[0] > 1) {
       $('todo').textContent = '가까이에 이어질 후보가 없어요. ' + (range[1] < frames - 2 ? time(range[1]) + ' 뒤' : time(range[0]) + ' 앞') + '에서 자기가 다시 보이면 그 박스를 직접 눌러 주세요.';
     } else {

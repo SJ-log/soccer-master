@@ -7,6 +7,7 @@ data/videos/<id>/
   job.json          처리 상태
   dets.npz          검출 결과
   tracks.txt        추적 결과 (frame, id, x, y, w, h)
+  teams.json        유니폼 색으로 나눈 팀 (teams: 두 팀의 이름·색, track: 기록 번호 -> 0 | 1)
   calibration.json  사용자가 찍은 경기장 점
   players.json      사용자가 이은 기록 묶음
   data.json         화면에 보내는 결과

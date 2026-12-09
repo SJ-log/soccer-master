@@ -88,6 +88,9 @@ async def get_data(request):
     if not p.exists():
         return err('아직 처리 결과가 없습니다', 404)
     run.calibration(request.path_params['id'])       # 예전 방식으로 맞춘 영상이면 여기서 다시 맞춰 결과를 새로 만든다
+    t = p.with_name('teams.json')
+    if t.exists() and t.stat().st_mtime > p.stat().st_mtime:     # 팀 나누기 결과가 나중에 들어온 영상(12/9 전에 분석한 것)
+        run.rebuild(request.path_params['id'])
     return FileResponse(p, media_type='application/json')
 
 

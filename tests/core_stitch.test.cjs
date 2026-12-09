@@ -19,6 +19,12 @@ assert.strictEqual(c[0].track, 2); assert.strictEqual(c[0].frame, 110); assert.o
 // 끊기기 전부터 옆에 있던 7번은 더 가깝게 보여도 새로 나타난 2번보다 뒤다
 const near = mk(7, 0, 300, 300, 400, 0), c7 = S.candidates(tracks.concat([near]), Object.assign({ 7: near }, byId), parts, 1, 25);
 assert.strictEqual(c7[0].track, 2); assert.ok(!c7[0].existed); assert.ok(c7.find(x => x.track === 7).existed); assert.ok(c7.findIndex(x => x.track === 7) > 0);
+// 팀이 다른 기록은 조금 더 가까워도 같은 팀 기록보다 뒤다. 팀을 모르면(-1, 없음) 순서를 바꾸지 않는다
+const rival = Object.assign(mk(8, 108, 100, 318, 400, 2), { team: 1 }), withTeam = (t, team) => Object.assign({}, t, { team });
+const tt = tracks.map(t => withTeam(t, t.id <= 2 ? 0 : -1)).concat([rival]), bt = Object.fromEntries(tt.map(t => [t.id, t])), c8 = S.candidates(tt, bt, parts, 1, 25);
+assert.strictEqual(c8[0].track, 2); assert.ok(!c8[0].otherTeam); assert.ok(c8.find(x => x.track === 8).otherTeam);
+const noTeam = tracks.concat([Object.assign({}, rival, { team: undefined })]), cn = S.candidates(noTeam, Object.fromEntries(noTeam.map(t => [t.id, t])), parts, 1, 25);
+assert.strictEqual(cn[0].track, 8); assert.ok(!cn[0].otherTeam);
 // 잇기
 parts = S.continueFrom(parts, byId, c[0].frame, 2);
 assert.deepStrictEqual(parts, [{ track: 1, from: 0, to: 99 }, { track: 2, from: 110, to: 209 }]);

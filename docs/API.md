@@ -49,10 +49,11 @@
 
 ```
 key, label, note, has_identity, has_positions
+teams[]   {name('흰색 팀'), color('#rrggbb', 화면에 보여 줄 색)}   유니폼 색으로 두 팀을 찾았을 때만 2개, 아니면 빈 목록
 clip      {id, label, fps, frames, width, height, video, t0}
 pitch     {length, width}
 params    {hsr, sprint, smooth_sec, min_sec, max_gap, grid}
-players[] {id, name(닉네임이 있으면 닉네임), tag('기록 #14'처럼 닉네임과 상관없는 이름), kind('player' 사용자가 이은 선수 | 'track' 자동 기록), f0, n, box[n×4], segments, observed_sec,
+players[] {id, name(닉네임이 있으면 닉네임), tag('기록 #14'처럼 닉네임과 상관없는 이름), kind('player' 사용자가 이은 선수 | 'track' 자동 기록), team(0 | 1 = teams의 순서, -1 = 팀 없음), f0, n, box[n×4], segments, observed_sec,
            pos[n×2]            (경기장을 맞춘 뒤에만. cm 정수, 32767은 위치 없음)
            distance_m, avg_speed, top_speed, hsr_count, hsr_distance_m, sprint_count, zone_share, speed_1hz, fast_runs, jumps}
 ```

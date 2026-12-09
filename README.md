@@ -30,15 +30,15 @@ uvicorn server.main:app --host 0.0.0.0 --port 8000
 | `TL_WEIGHTS_PHONE` | 스마트폰 영상용 검출 가중치 | `yolo11m.pt` (학습 전 YOLO11m) |
 | `TL_MAX_SEC` | 영상 길이 제한(초) | 600 |
 | `TL_MAX_MB` | 파일 크기 제한(MB) | 2048 |
-| `TL_DEMO_DIR` | **시연용.** 올린 파일 이름(확장자 뺀 것)과 같은 하위 폴더에 `tracks.txt`(와 `stab.npz`)가 있으면 검출·추적·보정 대신 그 결과를 쓴다 | 없음 |
+| `TL_DEMO_DIR` | **시연용.** 올린 파일 이름(확장자 뺀 것)과 같은 하위 폴더에 `tracks.txt`(와 `stab.npz`, `teams.json`)가 있으면 검출·추적·보정·팀 나누기 대신 그 결과를 쓴다(`teams.json`이 없으면 팀 나누기만 그 자리에서 돈다) | 없음 |
 | `TL_STAB_WORKERS` | 화면 흔들림 보정을 나눠 돌릴 프로세스 수 | 코어 수와 8 중 작은 값 |
 | `TL_DEV_TRACKS` | **개발용.** 검출·추적을 건너뛰고 이 추적 결과 파일을 쓴다 | 없음 |
 
 최종발표 시연(맥, GPU 없음): Pod에서 미리 돌린 결과를 폴더에 두고 띄운다.
 
 ```bash
-# demo/128057.mp4          + demo/128057/tracks.txt                      (파노라마, 4분, 105×68m)
-# demo/img7305_595s.mp4    + demo/img7305_595s/tracks.txt, stab.npz      (스마트폰, 9분 55초, 66×40m)
+# demo/128057.mp4          + demo/128057/tracks.txt, teams.json                    (파노라마, 4분, 105×68m)
+# demo/img7305_595s.mp4    + demo/img7305_595s/tracks.txt, stab.npz, teams.json    (스마트폰, 9분 55초, 66×40m)
 # 올리는 파일의 이름(확장자 뺀 것)이 폴더 이름과 같아야 한다. demo/는 저장소에 넣지 않는다.
 TL_DEMO_DIR=./demo uvicorn server.main:app --port 8000
 ```

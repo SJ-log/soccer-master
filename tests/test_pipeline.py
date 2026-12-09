@@ -1,7 +1,7 @@
 """처리 과정의 계산 부분 검사. GPU와 ultralytics 없이 돈다.  실행: python -m pytest -q"""
 import numpy as np
 import pytest
-from server.pipeline import metrics as M, positions as P, package, pitch, track as T
+from server.pipeline import metrics as M, positions as P, package, pitch, teams as TM, track as T
 
 FPS = 25
 
@@ -250,3 +250,79 @@ def test_package_uses_stabilization_only_with_calibration():
     a = package.build('abc12345', META, t, calib); b = package.build('abc12345', META, moved, calib, None, stab)
     assert b['calibration']['stabilized'] and a['players'][0]['distance_m'] == pytest.approx(b['players'][0]['distance_m'], rel=1e-3)
     assert package.build('abc12345', META, moved, None, None, stab)['has_positions'] is False
+
+
+# ---------- 팀 나누기 ----------
+def _lab(bgr):
+    import cv2
+    return cv2.cvtColor(np.uint8([[bgr]]), cv2.COLOR_BGR2LAB)[0, 0].astype(float)
+
+
+def _scene(shirts, size=(400, 600)):
+    """잔디색 바탕에 옷 색이 다른 선수(60x120 박스)를 세운 화면. shirts: [(x, y, BGR)] -> (화면, 박스 목록)"""
+    im = np.zeros((*size, 3), np.uint8); im[:] = (60, 140, 70); boxes = []
+    for x, y, bgr in shirts:
+        im[y + 12:y + 70, x + 10:x + 50] = bgr; im[y + 70:y + 120, x + 15:x + 45] = (40, 40, 40); boxes.append((x, y, 60, 120))
+    return im, boxes
+
+
+def test_shirt_color_ignores_the_ground_and_keeps_a_bib_close_to_grass_green():
+    bib = (120, 230, 200)           # 연두색 조끼. 잔디색 범위를 정해 두고 지우면 같이 지워지던 색이다(폰 영상)
+    im, boxes = _scene([(100, 100, (200, 60, 40)), (300, 100, bib)])
+    assert np.abs(TM.shirt_color(im, boxes[0]) - _lab((200, 60, 40))).max() < 3
+    assert np.abs(TM.shirt_color(im, boxes[1]) - _lab(bib)).max() < 3
+    assert TM.color_name(TM.shirt_color(im, boxes[1])) == '연두색'
+    assert TM.shirt_color(im, (450, 250, 60, 120)) is None          # 잔디만 있는 박스에서는 색을 내지 않는다
+
+
+def _samples(colors, n=20, seed=0):
+    """colors: {기록 번호: BGR} -> 기록마다 n번 본 옷 색(조금씩 흔들림)"""
+    rng = np.random.default_rng(seed); rows = []
+    for tid, bgr in colors.items():
+        k = n if not isinstance(bgr, tuple) or len(bgr) == 3 else bgr[1]; c = _lab(bgr if len(bgr) == 3 else bgr[0])
+        rows += [[tid, f, *(c + rng.normal(0, 3, 3))] for f in range(k)]
+    return np.array(rows, np.float32)
+
+
+def test_two_biggest_color_groups_become_the_teams_and_the_rest_have_none():
+    white, blue, orange, black = (235, 235, 235), (190, 80, 30), (30, 120, 240), (30, 30, 30)
+    colors = {i: white for i in range(1, 8)} | {i: blue for i in range(11, 18)} | {21: orange, 22: black}
+    colors[8] = ((235, 235, 235), 2)        # 두 번밖에 못 본 기록: 가까운 팀에 붙인다
+    r = TM.split(_samples(colors))
+    assert [t['name'] for t in r['teams']] == ['흰색 팀', '파란색 팀'] and r['teams'][0]['color'] == '#ffffff'
+    assert all(r['track'][str(i)] == 0 for i in range(1, 9)) and all(r['track'][str(i)] == 1 for i in range(11, 18))
+    assert '21' not in r['track'] and '22' not in r['track']          # 심판·골키퍼처럼 다른 색 옷
+    assert TM.split(_samples({i: white for i in range(1, 8)}))['teams'] == []       # 한 가지 색뿐이면 나누지 않는다
+    assert TM.split(np.zeros((0, 5)))['teams'] == []
+
+
+def test_sample_reads_shirt_colors_from_a_video(tmp_path):
+    import cv2
+    im, boxes = _scene([(100, 100, (235, 235, 235)), (300, 100, (190, 80, 30))])
+    w = cv2.VideoWriter(str(tmp_path / 'v.mp4'), cv2.VideoWriter_fourcc(*'mp4v'), 25, (600, 400))
+    for _ in range(100):
+        w.write(im)
+    w.release()
+    tracks = np.array([(f, tid, *b) for f in range(100) for tid, b in ((1, boxes[0]), (2, boxes[1]))], float)
+    s = TM.sample(tmp_path / 'v.mp4', tracks, 25)
+    assert set(s[:, 1]) == {0, 25, 50, 75} and len(s) == 8          # 1초에 한 장면
+    assert TM.color_name(np.median(s[s[:, 0] == 1, 2:5], axis=0)) == '흰색' and TM.color_name(np.median(s[s[:, 0] == 2, 2:5], axis=0)) == '파란색'
+    assert len(TM.sample(tmp_path / 'v.mp4', tracks, 25, f0=50)) == 4
+
+
+def test_package_puts_teams_on_players_and_user_groups():
+    teams = dict(teams=[dict(name='흰색 팀', color='#ffffff', tracks=2), dict(name='파란색 팀', color='#3355cc', tracks=1)], track={'1': 0, '2': 0, '3': 1})
+    groups = [dict(name='나', parts=[dict(track=1), dict(track=3, **{'from': 100, 'to': 120})])]
+    d = package.build('abc12345', META, _tracks(), None, groups, None, None, teams)
+    assert d['teams'] == [dict(name='흰색 팀', color='#ffffff'), dict(name='파란색 팀', color='#3355cc')]
+    assert {p['id']: p['team'] for p in d['players']} == {package.GROUP_ID0: 0, 1: 0, 2: 0, 3: 1}       # 이은 기록은 더 오래 보인 조각의 팀
+    none = package.build('abc12345', META, _tracks(), None, None, None, None, dict(teams=[], track={}))
+    assert none['teams'] == [] and all(p['team'] == -1 for p in none['players'])
+
+
+def test_a_record_that_stays_outside_the_pitch_has_no_team():
+    calib = P.fit([dict(img=i, pitch=p) for i, p in [([0, 0], [-52.5, -34]), ([1920, 0], [52.5, -34]), ([1920, 1080], [52.5, 34]), ([0, 1080], [-52.5, 34])]])
+    t = np.vstack([_tracks(), [(f, 4, 900, 1090, 20, 60) for f in range(210)]])       # 기록 4: 발이 터치라인 4m 밖(벤치)
+    teams = dict(teams=[dict(name='A 팀', color='#ffffff'), dict(name='B 팀', color='#000000')], track={'1': 0, '2': 0, '3': 1, '4': 1})
+    d = package.build('abc12345', META, t, calib, None, None, None, teams)
+    assert {p['id']: p['team'] for p in d['players']} == {1: 0, 2: 0, 3: 1, 4: -1}

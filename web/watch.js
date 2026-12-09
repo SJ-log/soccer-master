@@ -11,6 +11,17 @@ window.TLStart = function () {
     '-1': { name: '기록', fill: '#C9CEC9', stroke: '#17211C', box: '#DCE8E0' },
   };
   const HI = '#FF9A4D', TRAIL_SEC = 30, CROP = [640, 360];
+  // 유니폼 색으로 나눈 팀(서버의 팀 나누기 결과). 두 팀을 찾았을 때만 있다. 색은 실제 옷 색이라, 어두운 색에는 밝은 테두리를 두른다
+  const hasTeams = () => !src.has_identity && (src.teams || []).length === 2;
+  const dark = (hex) => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255) < 110; };
+  function look(p) {
+    if (!hasTeams()) return TEAM[src.has_identity ? p.team : -1];
+    if (!(p.team >= 0)) return NO_TEAM;
+    const c = src.teams[p.team].color, d = dark(c); return { name: src.teams[p.team].name, fill: c, stroke: d ? '#FFFFFF' : '#17211C', box: c, halo: d ? 'rgba(255,255,255,.75)' : 'rgba(0,0,0,.45)' };
+  }
+  const NO_TEAM = { name: '팀 없음', fill: 'rgba(255,255,255,.18)', stroke: '#E3EAE5', box: '#DCE8E0', hollow: true };      // 팀 없음은 속이 빈 점으로 구분한다
+  const teamName = (t) => t >= 0 ? src.teams[t].name : '팀 없음';
+  let teamFilter = null;              // 선수 목록에서 고른 팀(null이면 전체)
   const video = $('video'), overlay = $('overlay'), follow = $('follow'), minimap = $('minimap');
   let src, players, byId, sel, videoId, fps = 25, frames = 1, t0 = 0, frame = 0, lastCenter = null, currentAdvice = null;
 
@@ -35,21 +46,40 @@ window.TLStart = function () {
   const nicked = (p) => !src.has_identity && !!tagOf(p) && p.name !== tagOf(p);
   function buildChips() {
     const box = $('chipGroups'); box.textContent = '';
-    const groups = src.has_identity ? [0, 1].map(t => [TEAM[t].name, players.filter(p => p.team === t).sort((a, b) => a.role - b.role || a.jersey - b.jersey)]) : [['기록', players]];
+    const teams = hasTeams();
+    const groups = src.has_identity ? [0, 1].map(t => [TEAM[t].name, players.filter(p => p.team === t).sort((a, b) => a.role - b.role || a.jersey - b.jersey)])
+      : [['기록', teams && teamFilter != null ? players.filter(p => p.team === teamFilter) : players]];
     for (const [name, list] of groups) {
-      const row = el('div', 'chip-row'); row.appendChild(el('span', null, name));
+      const row = el('div', 'chip-row');
+      if (teams) row.appendChild(teamPicker()); else row.appendChild(el('span', null, name));
       for (const p of list) {
         const b = el('button', 'chip', src.has_identity ? label(p) : p.name); b.type = 'button'; b.dataset.id = p.id;
+        if (teams && p.team >= 0) { const i = el('i', 'team-dot'); i.style.background = look(p).fill; i.title = teamName(p.team); b.prepend(i); }      // 팀 없음은 점을 붙이지 않는다
         if (!src.has_identity) { if (nicked(p)) { b.classList.add('nick'); b.title = tagOf(p); b.appendChild(el('small', null, tagOf(p).replace('기록 ', ''))); } b.appendChild(el('small', null, C.fmtTime(p.observed_sec))); }
         b.addEventListener('click', () => select(p.id)); row.appendChild(b);
       }
       box.appendChild(row);
     }
   }
+  // 팀 고르기: 전체 / 팀 1 / 팀 2 / 팀 없음. 한 줄을 그대로 쓰면서 자기 팀만 추려 볼 수 있게 한다
+  function teamPicker() {
+    const box = el('span', 'team-pick'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', '팀 고르기');
+    const add = (t, text, color) => {
+      const n = t == null ? players.length : players.filter(p => p.team === t).length; if (t != null && !n) return;
+      const b = el('button', null); b.type = 'button'; b.setAttribute('aria-pressed', teamFilter === t);
+      if (t != null) { const i = el('i', 'team-dot' + (color ? '' : ' none')); if (color) i.style.background = color; b.appendChild(i); }
+      b.appendChild(document.createTextNode(text)); b.appendChild(el('small', null, String(n)));
+      b.addEventListener('click', () => { teamFilter = t; buildChips(); select(sel.id); }); box.appendChild(b);
+    };
+    add(null, '전체'); src.teams.forEach((t, i) => add(i, t.name, t.color)); add(-1, '팀 없음');
+    return box;
+  }
   function buildLegend() {
     const lg = $('mapLegend'); lg.textContent = '';
-    const add = (fill, text) => { const s = el('span'); const i = el('i', 'lg dot'); i.style.background = fill; s.appendChild(i); s.appendChild(document.createTextNode(text)); lg.appendChild(s); };
-    if (src.has_identity) { add(TEAM[0].fill, TEAM[0].name); add(TEAM[1].fill, TEAM[1].name); } else add(TEAM[-1].fill, '추적 기록');
+    const add = (fill, text) => { const s = el('span'); const i = el('i', 'lg dot' + (fill ? '' : ' none')); if (fill) i.style.background = fill; s.appendChild(i); s.appendChild(document.createTextNode(text)); lg.appendChild(s); };
+    if (src.has_identity) { add(TEAM[0].fill, TEAM[0].name); add(TEAM[1].fill, TEAM[1].name); }
+    else if (hasTeams()) { src.teams.forEach(t => add(t.color, t.name)); add(null, '팀 없음'); }
+    else add(TEAM[-1].fill, '추적 기록');
     add(HI, '선택한 선수와 경로');
   }
   function select(id) {
@@ -116,7 +146,9 @@ window.TLStart = function () {
     ctx.clearRect(0, 0, overlay.width, overlay.height);
     for (const p of players) {
       if (p === sel) continue; const b = C.boxAt(p, frame); if (!b) continue;
-      ctx.strokeStyle = TEAM[p.team].box; ctx.lineWidth = dpr; ctx.strokeRect(b[0] * k, b[1] * k, b[2] * k, b[3] * k);
+      const t = look(p);
+      if (t.halo) { ctx.strokeStyle = t.halo; ctx.lineWidth = 3.5 * dpr; ctx.strokeRect(b[0] * k, b[1] * k, b[2] * k, b[3] * k); }
+      ctx.strokeStyle = t.box; ctx.lineWidth = (t.halo ? 1.75 : 1) * dpr; ctx.strokeRect(b[0] * k, b[1] * k, b[2] * k, b[3] * k);
     }
     if (crop) { ctx.strokeStyle = HI; ctx.lineWidth = dpr; ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.strokeRect(crop[0] * k, crop[1] * k, crop[2] * k, crop[3] * k); ctx.setLineDash([]); }
     const b = C.boxAt(sel, frame);
@@ -135,7 +167,9 @@ window.TLStart = function () {
     for (const p of players) {
       if (p === sel) continue; const q = C.boxAt(p, frame); if (!q) continue;
       if (q[0] + q[2] < crop[0] || q[0] > crop[0] + crop[2] || q[1] + q[3] < crop[1] || q[1] > crop[1] + crop[3]) continue;
-      ctx.strokeStyle = TEAM[p.team].box; ctx.lineWidth = 1.5; ctx.strokeRect((q[0] - crop[0]) * k, (q[1] - crop[1]) * k, q[2] * k, q[3] * k);
+      const t = look(p);
+      if (t.halo) { ctx.strokeStyle = t.halo; ctx.lineWidth = 4; ctx.strokeRect((q[0] - crop[0]) * k, (q[1] - crop[1]) * k, q[2] * k, q[3] * k); }
+      ctx.strokeStyle = t.box; ctx.lineWidth = t.halo ? 2 : 1.5; ctx.strokeRect((q[0] - crop[0]) * k, (q[1] - crop[1]) * k, q[2] * k, q[3] * k);
     }
     if (b) {
       const x = (b[0] - crop[0]) * k, y = (b[1] - crop[1]) * k; ctx.strokeStyle = HI; ctx.lineWidth = 4; ctx.strokeRect(x - 3, y - 3, b[2] * k + 6, b[3] * k + 6);
@@ -170,7 +204,7 @@ window.TLStart = function () {
     for (let f = Math.max(sel.f0, frame - TRAIL_SEC * fps); f <= frame; f += 5) { const q = C.posAt(sel, f); if (!q) { pen = false; continue; } if (pen) ctx.lineTo(mx(q[0]), my(q[1])); else ctx.moveTo(mx(q[0]), my(q[1])); pen = true; }
     ctx.stroke();
     for (const p of players) {
-      if (p === sel) continue; const q = C.posAt(p, frame); if (!q) continue; const t = TEAM[p.team];
+      if (p === sel) continue; const q = C.posAt(p, frame); if (!q) continue; const t = look(p);
       ctx.beginPath(); ctx.arc(mx(q[0]), my(q[1]), 11, 0, Math.PI * 2); ctx.fillStyle = t.fill; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = t.stroke; ctx.stroke();
     }
     const q = C.posAt(sel, frame);
@@ -225,7 +259,7 @@ window.TLStart = function () {
   function renderReport() {
     if (!src.has_positions) return;      // 경기장을 맞춘 뒤에만 리포트가 열린다
     const P = src.params;
-    $('repClip').textContent = src.clip.label + (src.has_identity ? ' · ' + TEAM[sel.team].name : ' · 추적 결과') + (nicked(sel) ? ' · ' + tagOf(sel) : '');
+    $('repClip').textContent = src.clip.label + (src.has_identity ? ' · ' + TEAM[sel.team].name : hasTeams() && sel.team >= 0 ? ' · ' + teamName(sel.team) : ' · 추적 결과') + (nicked(sel) ? ' · ' + tagOf(sel) : '');
     $('repName').textContent = label(sel) + (src.has_identity ? ' 선수 리포트' : ' 리포트');
     const tt = $('repTitles'); tt.textContent = ''; for (const t of sel.titles) tt.appendChild(el('span', null, t));
     currentAdvice = C.advice(sel, fps); $('repAdvice').textContent = currentAdvice.text; $('adviceBtn').hidden = currentAdvice.frame == null;

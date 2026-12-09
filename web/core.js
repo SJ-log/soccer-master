@@ -159,7 +159,9 @@
           const k = Math.min(dt, fps), d = Math.hypot(foot(b)[0] - rf[0] - vel[0] * k, foot(b)[1] - rf[1] - vel[1] * k) / ref[3];
           // 내 기록이 끊기기 전부터 따로 있던 기록은 다른 선수일 가능성이 높아 뒤로 보낸다
           const existed = dir > 0 ? t.f0 <= e : last(t) >= e;
-          if (d <= stitch.REACH[0] + stitch.REACH[1] * dt) out.push({ track: t.id, frame: g, dt, existed, score: d + dt / fps + (existed ? 1.5 : 0) });
+          // 유니폼 색으로 나눈 팀이 다르면 뒤로 보낸다(빼지는 않는다: 기록이 중간에 다른 선수로 바뀐 경우 팀이 틀릴 수 있다)
+          const mine = byId[edge.track].team, otherTeam = mine >= 0 && t.team >= 0 && t.team !== mine;
+          if (d <= stitch.REACH[0] + stitch.REACH[1] * dt) out.push({ track: t.id, frame: g, dt, existed, otherTeam, score: d + dt / fps + (existed ? 1.5 : 0) + (otherTeam ? 1 : 0) });
           break;      // 그 기록이 처음(또는 마지막으로) 보이는 프레임만 본다
         }
       }

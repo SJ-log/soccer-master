@@ -16,7 +16,7 @@ curl -sf -H 'Content-Type: application/json' -d '{"marks":{}}' "$BASE/api/videos
 echo "[맞추기 먼저] $(curl -sf -H 'Content-Type: application/json' -d '{"model":"plane","frame":3,"points":[{"img":[300,250],"pitch":[-52.5,-34]},{"img":[3800,250],"pitch":[52.5,-34]},{"img":[4000,1000],"pitch":[52.5,34]},{"img":[100,1000],"pitch":[-52.5,34]}]}' "$BASE/api/videos/$ID/calibration" | head -c 120)"
 echo "[분석 시작] $(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"start_sec":0,"stabilize":false}' "$BASE/api/videos/$ID/start")"
 wait_for done; echo "[분석] $S"
-curl -sf "$BASE/api/videos/$ID/data" | python3 -c "import json,sys;d=json.load(sys.stdin);print('[결과] 기록',len(d['players']),'개, 위치',d['has_positions'],', 프레임',d['clip']['frames'],', t0',d['clip']['t0'])"
+curl -sf "$BASE/api/videos/$ID/data" | python3 -c "import json,sys;d=json.load(sys.stdin);print('[결과] 기록',len(d['players']),'개, 위치',d['has_positions'],', 프레임',d['clip']['frames'],', t0',d['clip']['t0']);print('[팀]',[t['name'] for t in d['teams']],{t:sum(1 for p in d['players'] if p['team']==t) for t in (0,1,-1)})"
 echo "[구간 요청] $(curl -s -o /dev/null -w '%{http_code} %{size_download}' -H 'Range: bytes=0-999' "$BASE/media/$ID/video.mp4")"
 FIRST=$(curl -sf "$BASE/api/videos/$ID/data" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['players'][0]['id'])")
 echo "[기록 잇기] $(curl -sf -H 'Content-Type: application/json' -d "{\"players\":[{\"name\":\"나\",\"parts\":[{\"track\":$FIRST}]}]}" "$BASE/api/videos/$ID/players")"
