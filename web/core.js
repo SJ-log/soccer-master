@@ -1,4 +1,4 @@
-// soccermaster — 화면과 분리한 계산 로직 (node로 검사 가능)
+// FootballMaster — 화면과 분리한 계산 로직 (node로 검사 가능)
 (function (root) {
   'use strict';
   const NONE = 32767;

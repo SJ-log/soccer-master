@@ -1,5 +1,5 @@
 #!/bin/bash
-# soccermaster 배포 서버를 띄운다(GPU 없음, 미리 돌린 결과 사용). README의 "배포" 참고.
+# FootballMaster 배포 서버를 띄운다(GPU 없음, 미리 돌린 결과 사용). README의 "배포" 참고.
 # 폴더: $SM/app(이 저장소), $SM/demo(준비된 영상과 결과), $SM/data(방문자별 결과). demo와 data는 같은 디스크에 둔다.
 # Runpod: bash /workspace/sm/app/deploy/start.sh  →  https://<pod id>-8000.proxy.runpod.net  (Pod의 HTTP 포트에 8000이 있어야 한다)
 # Pod을 껐다 켜면 설치한 패키지가 사라지므로 이 파일을 다시 실행한다.

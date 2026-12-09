@@ -1,4 +1,4 @@
-// soccermaster — 경기장 맞추기: 경기장 그림에서 점(또는 선)을 고르고, 영상에서 그 위치를 찍는다.
+// FootballMaster — 경기장 맞추기: 경기장 그림에서 점(또는 선)을 고르고, 영상에서 그 위치를 찍는다.
 (async function () {
   'use strict';
   const $ = (id) => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';

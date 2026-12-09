@@ -1,4 +1,4 @@
-// soccermaster — 복기 화면과 선수 리포트. 서버가 만든 결과(/api/videos/<id>/data)를 읽는다.
+// FootballMaster — 복기 화면과 선수 리포트. 서버가 만든 결과(/api/videos/<id>/data)를 읽는다.
 window.TLStart = function () {
   'use strict';
   const C = window.TLCore, SOURCES = window.TL_SOURCES || {};

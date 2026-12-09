@@ -1,4 +1,4 @@
-"""soccermaster 서버: 영상 접수, 처리 상태, 결과 전달, 화면 파일 제공.
+"""FootballMaster 서버: 영상 접수, 처리 상태, 결과 전달, 화면 파일 제공.
 
 실행: uvicorn server.main:app --host 0.0.0.0 --port 8000
 """
