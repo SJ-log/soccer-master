@@ -66,10 +66,10 @@ window.TLStart = function () {
     const box = el('span', 'team-pick'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', '팀 고르기');
     const add = (t, text, color) => {
       const n = t == null ? players.length : players.filter(p => p.team === t).length; if (t != null && !n) return;
-      const b = el('button', null); b.type = 'button'; b.setAttribute('aria-pressed', teamFilter === t);
+      const b = el('button', null); b.type = 'button'; b.setAttribute('aria-pressed', teamFilter === t); if (t != null) b.dataset.team = t;
       if (t != null) { const i = el('i', 'team-dot' + (color ? '' : ' none')); if (color) i.style.background = color; b.appendChild(i); }
       b.appendChild(document.createTextNode(text)); b.appendChild(el('small', null, String(n)));
-      b.addEventListener('click', () => { teamFilter = t; buildChips(); select(sel.id); }); box.appendChild(b);
+      b.addEventListener('click', () => { teamFilter = t; buildChips(); select(sel.id, true); }); box.appendChild(b);
     };
     add(null, '전체'); src.teams.forEach((t, i) => add(i, t.name, t.color)); add(-1, '팀 없음');
     return box;
@@ -82,8 +82,15 @@ window.TLStart = function () {
     else add(TEAM[-1].fill, '추적 기록');
     add(HI, '선택한 선수와 경로');
   }
-  function select(id) {
+  // keepFilter: 팀 단추를 직접 눌렀을 때. 그때는 고른 팀을 그대로 두고, 선택한 기록의 팀만 주황 테두리로 알려 준다
+  function select(id, keepFilter) {
     if (!byId.has(id)) return; sel = byId.get(id); lastCenter = null;
+    if (hasTeams()) {
+      // 기록을 고르면(목록, 영상, 미니맵 어디서든) 그 기록의 팀이 팀 단추에 보이게 한다. 한 팀만 보고 있었다면 목록도 그 팀으로 옮긴다
+      const team = sel.team >= 0 ? sel.team : -1;
+      if (!keepFilter && teamFilter != null && teamFilter !== team) { teamFilter = team; buildChips(); }
+      document.querySelectorAll('.team-pick button').forEach(b => b.classList.toggle('of-sel', b.dataset.team === String(team)));
+    }
     document.querySelectorAll('.chip').forEach(c => { const on = Number(c.dataset.id) === id; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); });
     $('followTitle').textContent = '확대 화면 · ' + label(sel) + ' 따라가기';
     const chip = document.querySelector('.chip.sel'); if (chip && chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });

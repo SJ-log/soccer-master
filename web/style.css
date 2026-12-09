@@ -216,3 +216,8 @@ a.flow-step:hover{background:#F1F8F3}
 .team-pick button[aria-pressed="true"] small{color:#D5DAD6}
 .team-pick button[aria-pressed="true"] .team-dot{border-color:rgba(255,255,255,.8)}
 .team-dot.none,.lg.dot.none{background:transparent;border:1.5px dashed #8E9691}
+/* 선택한 기록의 팀: 선택한 선수 단추와 같은 주황 테두리 */
+.team-pick button.of-sel{background:#FFF3E8;color:#7A3608;font-weight:700;box-shadow:inset 0 0 0 2px var(--orange)}
+.team-pick button.of-sel small{color:#7A3608}
+.team-pick button.of-sel[aria-pressed="true"]{background:var(--ink);color:#fff}
+.team-pick button.of-sel[aria-pressed="true"] small{color:#D5DAD6}
