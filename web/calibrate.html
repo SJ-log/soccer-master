@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>soccermaster — 경기장 맞추기</title>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
-<link rel="stylesheet" href="style.css?v=1209e">
-<script defer src="flow.js?v=1209e"></script>
-<script defer src="calibrate.js?v=1209e"></script>
+<link rel="stylesheet" href="style.css?v=1209f">
+<script defer src="flow.js?v=1209f"></script>
+<script defer src="calibrate.js?v=1209f"></script>
 </head>
 <body>
 <div class="page">
@@ -41,7 +41,7 @@
         <label class="field">페널티 박스 좌우<input type="number" id="mk_pen_width" step="0.01" min="5" max="60"></label>
         <label class="field">골 에어리어 앞뒤<input type="number" id="mk_goal_depth" step="0.01" min="1" max="10"></label>
         <label class="field">골 에어리어 좌우<input type="number" id="mk_goal_width" step="0.01" min="2" max="30"></label>
-        <button type="button" id="marksApply" class="btn">적용</button><button type="button" id="marksStd" class="btn">11인제 규격으로</button>
+        <span class="marks-btns"><button type="button" id="marksApply" class="btn">적용</button><button type="button" id="marksStd" class="btn">11인제 규격으로</button></span>
       </div>
       <p id="marksMsg" class="note" role="status"></p>
     </details>
