@@ -35,7 +35,19 @@
   $('lens').checked = (info.saved ? info.saved.model : info.default_model) === 'lens';
   const model = () => $('lens').checked ? 'lens' : 'plane';
   const known = () => points.filter(p => p.kind === 'point').length;
-  const curFrame = () => Math.max(0, Math.round((video.currentTime - t0) * fps));
+  // 휴대폰(특히 아이폰)은 틀지 않은 영상에서 장면을 꺼내 그리지 못한다(검은 화면): 손가락으로 쓰는 기기는 영상을 받지 않고 서버가 주는 멈춘 장면(그림)을 쓴다
+  const STILL = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) || /[?&]still=1/.test(location.search);
+  const lastFrame = Math.max(0, (info.video.frames || 1) - 1);
+  let pic = null, picFrame = 0, picWant = -1, picTimer = 0, picNote = '';
+  function loadStill(n) {
+    n = Math.max(0, Math.min(lastFrame, Math.round(n))); if (n === picWant) return; picWant = n;
+    const im = new Image();
+    im.onload = () => { if (picWant !== n) return; pic = im; picFrame = n; picNote = ''; draw(); };
+    im.onerror = () => { if (picWant !== n) return; picWant = -1; picNote = '장면을 불러오지 못했어요. 장면 막대를 다시 움직여 주세요.'; draw(); };
+    picNote = '장면을 불러오는 중이에요…'; draw();
+    im.src = '/media/' + encodeURIComponent(id) + '/frame/' + n + '.jpg';
+  }
+  const curFrame = () => STILL ? picFrame : Math.max(0, Math.round((video.currentTime - t0) * fps));
   const body = (save) => ({ model: model(), save, frame: curFrame(), points: points.map(p => p.kind === 'point' ? { id: p.ref, img: p.img, pitch: lmById[p.ref].pitch } : { line_id: p.ref, img: p.img, line: { axis: lineById[p.ref].axis, value: lineById[p.ref].value } }) });
 
   // ---- 경기장 그림 ----
@@ -139,8 +151,14 @@
   function draw() {
     clampView(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1b2a22'; ctx.fillRect(0, 0, view.width, view.height);
     ctx.setTransform(scale, 0, 0, scale, view.width / 2 - cx * scale, view.height / 2 - cy * scale); ctx.imageSmoothingEnabled = scale < 2;
-    try { if (video.readyState >= 2) ctx.drawImage(video, 0, 0, W, H); } catch (e) { /* 영상 준비 전 */ }
+    try { if (STILL) { if (pic) ctx.drawImage(pic, 0, 0, W, H); } else if (video.readyState >= 2) ctx.drawImage(video, 0, 0, W, H); } catch (e) { /* 영상 준비 전 */ }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (STILL && picNote) {
+      ctx.font = '600 ' + Math.round(view.width / 34) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(picNote).width + view.width / 20, th = view.width / 16, ty = pic ? th : view.height / 2;
+      ctx.fillStyle = 'rgba(27,42,34,.78)'; ctx.fillRect(view.width / 2 - tw / 2, ty - th / 2, tw, th); ctx.fillStyle = '#fff'; ctx.fillText(picNote, view.width / 2, ty);
+      ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+    }
     if (result && result.overlay && $('showLines').checked) {
       ctx.strokeStyle = '#FFE600'; ctx.lineWidth = 2; ctx.globalAlpha = 0.9;
       for (const line of result.overlay) { ctx.beginPath(); line.forEach((p, i) => { const q = toView(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); }
@@ -202,7 +220,8 @@
   $('delBtn').addEventListener('click', () => { points = points.filter(q => q.key !== selected); selected = null; changed(); });
   $('clearBtn').addEventListener('click', () => { points = []; selected = null; result = null; changed(); });
   $('time').addEventListener('input', () => {
-    if (video.duration) video.currentTime = t0 + ($('time').value / 1000) * Math.max(0, video.duration - t0 - 0.1);
+    if (STILL) { const n = ($('time').value / 1000) * lastFrame; clearTimeout(picTimer); picTimer = setTimeout(() => loadStill(n), 250); }
+    else if (video.duration) video.currentTime = t0 + ($('time').value / 1000) * Math.max(0, video.duration - t0 - 0.1);
     if (points.length) $('saveMsg').textContent = '장면을 바꿨어요. 카메라가 움직이는 영상이면 이 장면에서 점을 다시 찍어 주세요.';
   });
   $('saveBtn').addEventListener('click', async () => {
@@ -214,11 +233,12 @@
     } catch (e) { $('saveMsg').textContent = '저장하지 못했어요: ' + e.message; $('saveBtn').disabled = false; }
   });
   const startFrame = info.saved ? info.saved.frame || 0 : 0;
-  video.addEventListener('loadeddata', () => { video.currentTime = t0 + (startFrame + 0.5) / fps; $('time').value = Math.round(1000 * startFrame / Math.max(1, info.video.frames)); }); video.addEventListener('seeked', draw);
-  // 휴대폰(특히 아이폰)은 재생하기 전에는 영상 장면을 받아 두지 않아 화면이 빈다: 잠깐 기다려도 장면이 없으면 소리 없이 틀었다가 바로 멈춘다
-  video.addEventListener('loadedmetadata', () => setTimeout(() => { if (video.readyState >= 2 || !video.paused) return; const p = video.play(); if (p && p.then) p.then(() => video.pause()).catch(() => {}); }, 800));
-  video.addEventListener('error', () => fail('영상 파일을 열지 못했어요.'));
-  video.src = info.video.url;
+  if (STILL) { $('time').value = Math.round(1000 * startFrame / Math.max(1, lastFrame)); loadStill(startFrame); }
+  else {
+    video.addEventListener('loadeddata', () => { video.currentTime = t0 + (startFrame + 0.5) / fps; $('time').value = Math.round(1000 * startFrame / Math.max(1, info.video.frames)); }); video.addEventListener('seeked', draw);
+    video.addEventListener('error', () => fail('영상 파일을 열지 못했어요.'));
+    video.src = info.video.url;
+  }
   window.TLCal = { state: () => ({ points, target, selected, result, scale, cx, cy, model: model(), dirty }), setTarget, toView, zoomAt };
   refresh(); if (points.length) refit().then(() => { dirty = false; refresh(); });
 })();

@@ -6,7 +6,7 @@ import os, re, uuid
 from pathlib import Path
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool as aside     # 오래 걸리는 계산은 옆 스레드에서(그동안 다른 사람의 요청과 영상 전송이 멈추지 않게)
-from starlette.responses import JSONResponse, FileResponse
+from starlette.responses import JSONResponse, FileResponse, Response
 from starlette.routing import Route, Mount
 from starlette.staticfiles import StaticFiles
 from . import store
@@ -153,6 +153,51 @@ async def media(request):
     if not p.exists():
         return err('재생용 영상이 아직 없습니다', 404)
     return FileResponse(p, media_type='video/mp4')       # 구간 요청(Range)을 지원해 탐색이 된다
+
+
+_stills, _still_gate = {}, __import__('threading').BoundedSemaphore(int(os.environ.get('TL_STILL_PARALLEL', '4')))
+
+
+def _still(path: Path, n: int) -> bytes | None:
+    """영상의 n번째 장면을 JPEG로. 같은 파일(준비된 영상은 방문자마다 같은 파일을 가리킨다)의 같은 장면은 한 번만 만든다."""
+    st = path.stat(); key = (st.st_dev, st.st_ino, n)
+    if key in _stills:
+        return _stills[key]
+    import cv2
+    with _still_gate:
+        if key in _stills:
+            return _stills[key]
+        cap = cv2.VideoCapture(str(path))
+        try:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, n); ok, img = cap.read()
+        finally:
+            cap.release()
+        if not ok:
+            return None
+        ok, buf = cv2.imencode('.jpg', img, [cv2.IMWRITE_JPEG_QUALITY, 80])
+        if not ok:
+            return None
+        while len(_stills) >= 24:
+            _stills.pop(next(iter(_stills)))
+        _stills[key] = buf.tobytes()
+        return _stills[key]
+
+
+async def frame(request):
+    """경기장 맞추기 화면이 쓰는 멈춘 장면. 휴대폰(특히 아이폰)은 틀지 않은 영상에서 장면을 꺼내 그리지 못해 서버가 그림으로 준다."""
+    try:
+        vid = request.path_params['id']; d = store.video_dir(vid); meta = store.read(vid, 'meta.json')
+        n = int(request.path_params['n'])
+    except (KeyError, ValueError):
+        return err('영상을 찾을 수 없습니다', 404)
+    p = d / 'video.mp4'
+    if not p.exists() or not meta:
+        return err('재생용 영상이 아직 없습니다', 404)
+    n = max(0, min(n, meta['video']['frames'] - 1))
+    jpg = await aside(_still, p, n)
+    if jpg is None:
+        return err('이 장면을 읽지 못했습니다', 404)
+    return Response(jpg, media_type='image/jpeg', headers={'Cache-Control': 'private, max-age=86400'})
 
 
 def _overlay(calib, meta):
@@ -348,5 +393,6 @@ app = Starlette(routes=[
     Route('/api/videos/{id}/players', set_players, methods=['POST']),
     Route('/api/videos/{id}/names', set_name, methods=['POST']),
     Route('/media/{id}/video.mp4', media, methods=['GET']),
+    Route('/media/{id}/frame/{n}.jpg', frame, methods=['GET']),
     Mount('/', FreshStatic(directory=WEB, html=True)),
 ])
